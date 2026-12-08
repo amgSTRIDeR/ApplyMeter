@@ -1,14 +1,41 @@
 import type {
+  BadgePeriod,
   ChartMarker,
+  Conversion,
   DashboardPeriod,
   Metric,
   MetricEvent,
   MetricId,
 } from './dashboard.models';
-import {
-  getPeriodStartDate,
-  parseLocalDate,
-} from './date-utils';
+import { getLocalDateString, getPeriodStartDate, parseLocalDate } from './date-utils';
+
+export interface ChartSeries {
+  id: MetricId;
+  name: string;
+  color: string;
+  values: number[];
+}
+
+export interface ActivityChartData {
+  labels: string[];
+  series: ChartSeries[];
+}
+
+export interface ConversionRow extends Conversion {
+  fromName: string;
+  toName: string;
+  fromColor: string;
+  toColor: string;
+  fromValue: number;
+  toValue: number;
+  percentage: number | null;
+  averagePerResult: number | null;
+  historicalAverage: number | null;
+  remainingUntilNext: number | null;
+}
+
+/** Minimum number of days shown for the "all time" chart. */
+const MIN_ALL_TIME_DAYS = 7;
 
 export function buildActivityChartData(
   metrics: Metric[],
@@ -16,25 +43,28 @@ export function buildActivityChartData(
   selectedIds: MetricId[],
   chartMarkers: ChartMarker[] = [],
   period: DashboardPeriod = 'all',
-) {
+  referenceDate = new Date(),
+): ActivityChartData {
+  const metricById = new Map(metrics.map((metric) => [metric.id, metric]));
   const selectedMetrics = selectedIds
-    .map((id) => metrics.find((metric) => metric.id === id))
+    .map((id) => metricById.get(id))
     .filter((metric): metric is Metric => !!metric && !metric.archived);
+  const selectedIdSet = new Set(selectedMetrics.map((metric) => metric.id));
 
-  const today = new Date();
+  const today = new Date(referenceDate);
   today.setHours(0, 0, 0, 0);
 
-  const firstDay = getPeriodStartDate(period, today) ?? new Date(today);
+  let firstDay = getPeriodStartDate(period, today);
 
-  if (period === 'all') {
-    firstDay.setDate(firstDay.getDate() - 6);
+  if (!firstDay) {
+    firstDay = new Date(today);
+    firstDay.setDate(firstDay.getDate() - MIN_ALL_TIME_DAYS + 1);
 
     for (const event of events) {
       const date = new Date(event.createdAt);
-      date.setHours(0, 0, 0, 0);
 
       if (date < firstDay) {
-        firstDay.setTime(date.getTime());
+        firstDay = date;
       }
     }
 
@@ -42,60 +72,46 @@ export function buildActivityChartData(
       const date = parseLocalDate(marker.date);
 
       if (date && date < firstDay) {
-        firstDay.setTime(date.getTime());
+        firstDay = date;
       }
     }
+
+    firstDay = new Date(firstDay);
+    firstDay.setHours(0, 0, 0, 0);
   }
 
-  const dates: string[] = [];
+  const labels: string[] = [];
+  const indexByDate = new Map<string, number>();
 
-  for (
-    const date = new Date(firstDay);
-    date <= today;
-    date.setDate(date.getDate() + 1)
-  ) {
-    dates.push(
-      [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, '0'),
-        String(date.getDate()).padStart(2, '0'),
-      ].join('-'),
-    );
+  for (const date = new Date(firstDay); date <= today; date.setDate(date.getDate() + 1)) {
+    const label = getLocalDateString(date);
+    indexByDate.set(label, labels.length);
+    labels.push(label);
   }
 
-  const dailyTotals = new Map<string, Map<MetricId, number>>();
+  const valuesById = new Map<MetricId, number[]>(
+    selectedMetrics.map((metric) => [metric.id, new Array<number>(labels.length).fill(0)]),
+  );
 
   for (const event of events) {
-    const date = new Date(event.createdAt);
-
-    const key = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-');
-
-    if (!dailyTotals.has(key)) {
-      dailyTotals.set(key, new Map());
+    if (!selectedIdSet.has(event.metricId)) {
+      continue;
     }
 
-    const totals = dailyTotals.get(key)!;
+    const index = indexByDate.get(getLocalDateString(new Date(event.createdAt)));
 
-    totals.set(
-      event.metricId,
-      (totals.get(event.metricId) ?? 0) + event.delta,
-    );
+    if (index !== undefined) {
+      valuesById.get(event.metricId)![index] += event.delta;
+    }
   }
 
   return {
-    labels: dates,
-
+    labels,
     series: selectedMetrics.map((metric) => ({
       id: metric.id,
       name: metric.name,
       color: metric.color,
-      values: dates.map(
-        (date) => dailyTotals.get(date)?.get(metric.id) ?? 0,
-      ),
+      values: valuesById.get(metric.id)!,
     })),
   };
 }
@@ -103,19 +119,14 @@ export function buildActivityChartData(
 export function buildMetricTotals(
   metrics: Metric[],
   events: MetricEvent[],
-  period: DashboardPeriod = 'all',
+  period: BadgePeriod = 'all',
   referenceDate = new Date(),
 ): Map<MetricId, number> {
-  const totals = new Map<MetricId, number>(
-    metrics.map((metric) => [metric.id, 0] as const),
-  );
-  const periodStart = getPeriodStartDate(period, referenceDate);
+  const totals = new Map<MetricId, number>(metrics.map((metric) => [metric.id, 0] as const));
+  const periodStart = getPeriodStartDate(period, referenceDate)?.getTime();
 
   for (const event of events) {
-    if (
-      periodStart &&
-      new Date(event.createdAt) < periodStart
-    ) {
+    if (periodStart !== undefined && Date.parse(event.createdAt) < periodStart) {
       continue;
     }
 
@@ -129,17 +140,153 @@ export function buildMetricTotals(
   return totals;
 }
 
+/** Scales a series to percentages of its largest absolute value. */
 export function normalizeChartSeries(values: number[]): number[] {
-  const maximumMagnitude = values.reduce(
-    (maximum, value) => Math.max(maximum, Math.abs(value)),
-    0,
-  );
+  const maximumMagnitude = values.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
 
   if (maximumMagnitude === 0) {
     return values.map(() => 0);
   }
 
-  return values.map(
-    (value) => Math.round((value / maximumMagnitude) * 1000) / 10,
+  return values.map((value) => Math.round((value / maximumMagnitude) * 1000) / 10);
+}
+
+export function sortByOrder<T extends { id: string }>(
+  items: readonly T[],
+  order: readonly string[],
+): T[] {
+  const position = new Map(order.map((id, index) => [id, index] as const));
+
+  return [...items].sort(
+    (a, b) =>
+      (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+      (position.get(b.id) ?? Number.MAX_SAFE_INTEGER),
   );
+}
+
+/** Moves an item inside an id list; returns null if indices are invalid. */
+export function moveItem<T>(
+  items: readonly T[],
+  previousIndex: number,
+  currentIndex: number,
+): T[] | null {
+  if (
+    previousIndex === currentIndex ||
+    previousIndex < 0 ||
+    currentIndex < 0 ||
+    previousIndex >= items.length ||
+    currentIndex >= items.length
+  ) {
+    return null;
+  }
+
+  const result = [...items];
+  const [moved] = result.splice(previousIndex, 1);
+  result.splice(currentIndex, 0, moved);
+
+  return result;
+}
+
+export function buildConversionRows(
+  conversions: Conversion[],
+  activeMetrics: Metric[],
+  events: MetricEvent[],
+  totals: Map<MetricId, number>,
+  conversionOrder: string[],
+): ConversionRow[] {
+  const metrics = new Map(activeMetrics.map((metric) => [metric.id, metric] as const));
+  const chronologicalEvents = [...events].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  );
+
+  return sortByOrder(
+    conversions.filter(
+      (conversion) => metrics.has(conversion.fromMetricId) && metrics.has(conversion.toMetricId),
+    ),
+    conversionOrder,
+  ).map((conversion) => {
+    const fromMetric = metrics.get(conversion.fromMetricId)!;
+    const toMetric = metrics.get(conversion.toMetricId)!;
+    const fromValue = totals.get(conversion.fromMetricId) ?? 0;
+    const toValue = totals.get(conversion.toMetricId) ?? 0;
+
+    return {
+      ...conversion,
+      fromName: fromMetric.name,
+      toName: toMetric.name,
+      fromColor: fromMetric.color,
+      toColor: toMetric.color,
+      fromValue,
+      toValue,
+      percentage: fromValue > 0 ? Math.round((toValue / fromValue) * 100) : null,
+      averagePerResult: toValue > 0 ? Math.round((fromValue / toValue) * 10) / 10 : null,
+      ...calculateConversionForecast(
+        chronologicalEvents,
+        conversion.fromMetricId,
+        conversion.toMetricId,
+      ),
+    };
+  });
+}
+
+/**
+ * Estimates how many more "from" events are typically needed before the
+ * next "to" event, based on how many "from" events preceded each past
+ * result. `events` must be sorted chronologically.
+ */
+export function calculateConversionForecast(
+  events: MetricEvent[],
+  fromMetricId: MetricId,
+  toMetricId: MetricId,
+): Pick<ConversionRow, 'historicalAverage' | 'remainingUntilNext'> {
+  const empty = { historicalAverage: null, remainingUntilNext: null };
+
+  // Index of the event that produced each surviving result; decrements
+  // cancel the most recent results.
+  const resultEventIndices: number[] = [];
+
+  events.forEach((event, index) => {
+    if (event.metricId !== toMetricId) {
+      return;
+    }
+
+    if (event.delta > 0) {
+      for (let count = 0; count < event.delta; count++) {
+        resultEventIndices.push(index);
+      }
+    } else {
+      resultEventIndices.length = Math.max(0, resultEventIndices.length + event.delta);
+    }
+  });
+
+  if (resultEventIndices.length === 0) {
+    return empty;
+  }
+
+  let sourceSinceLastResult = 0;
+  let completedSourceTotal = 0;
+  let resultIndex = 0;
+
+  events.forEach((event, index) => {
+    if (event.metricId === fromMetricId) {
+      sourceSinceLastResult += event.delta;
+    }
+
+    while (resultEventIndices[resultIndex] === index) {
+      completedSourceTotal += sourceSinceLastResult;
+      sourceSinceLastResult = 0;
+      resultIndex++;
+    }
+  });
+
+  const historicalAverage = completedSourceTotal / resultEventIndices.length;
+
+  if (historicalAverage <= 0) {
+    return empty;
+  }
+
+  return {
+    historicalAverage: Math.round(historicalAverage * 10) / 10,
+    remainingUntilNext: Math.max(0, Math.ceil(historicalAverage) - sourceSinceLastResult),
+  };
 }

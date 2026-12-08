@@ -80,17 +80,43 @@ Install dependencies:
 npm install
 ```
 
-Run locally:
-
-```bash
-npm start
-```
-
-Build the extension:
+Build the extension (Angular app + background service worker):
 
 ```bash
 npm run build
 ```
+
+Then open `chrome://extensions`, enable *Developer mode* and choose
+*Load unpacked* → `dist/applymeter/browser`.
+
+Rebuild on changes while developing:
+
+```bash
+npm run watch
+```
+
+Run unit tests:
+
+```bash
+npm test
+```
+
+### Project layout
+
+```text
+src/
+├── app/
+│   ├── dashboard/      UI, store and pure aggregation logic
+│   ├── persistence/    chrome.storage access, state normalization, shared keys
+│   ├── settings/       Settings page
+│   └── shell/          Layout and header
+├── background/         Service worker (bundled by scripts/build-background.mjs)
+└── test-setup.ts       In-memory chrome.* mock for unit tests
+```
+
+Code in `dashboard/*.ts` (non-component files) and `persistence/storage-keys.ts`,
+`persistence/state-normalizer.ts` is shared with the service worker and must not
+import Angular.
 
 ## Status
 

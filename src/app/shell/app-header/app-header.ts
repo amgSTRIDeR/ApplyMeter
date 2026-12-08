@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 
-import type { DashboardPeriod } from '../../dashboard/dashboard.models';
+import { DASHBOARD_PERIODS, PERIOD_LABELS } from '../../dashboard/dashboard.models';
 
 import { DashboardStore } from '../../dashboard/dashboard.store';
 import {
@@ -15,11 +15,7 @@ import {
 
 @Component({
   selector: 'app-header',
-  imports: [
-    RouterLink,
-    MatButtonModule,
-    MatMenuModule,
-  ],
+  imports: [RouterLink, MatButtonModule, MatMenuModule],
   templateUrl: './app-header.html',
   styleUrl: './app-header.scss',
 })
@@ -28,23 +24,11 @@ export class AppHeader {
 
   private readonly dialog = inject(MatDialog);
 
-  periodLabel(): string {
-    const labels: Record<DashboardPeriod, string> = {
-      '7d': 'Last 7 days',
-      '30d': 'Last 30 days',
-      '90d': 'Last 90 days',
-      all: 'All time',
-    };
-
-    return labels[this.store.metricsPeriod()];
-  }
+  readonly periods = DASHBOARD_PERIODS;
+  readonly periodLabels = PERIOD_LABELS;
 
   addMetric(): void {
-    const dialogRef = this.dialog.open<
-      MetricEditor,
-      null,
-      MetricEditorResult
-    >(MetricEditor, {
+    const dialogRef = this.dialog.open<MetricEditor, null, MetricEditorResult>(MetricEditor, {
       width: '380px',
       data: null,
     });

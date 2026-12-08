@@ -1,6 +1,8 @@
 import {
   buildActivityChartData,
   buildMetricTotals,
+  calculateConversionForecast,
+  moveItem,
   normalizeChartSeries,
 } from './dashboard.aggregations';
 import { DEFAULT_METRICS } from './dashboard.defaults';
@@ -11,11 +13,14 @@ describe('buildActivityChartData', () => {
       DEFAULT_METRICS,
       [],
       ['applications'],
-      [{
-        id: 'cv-update',
-        date: '2020-01-02',
-        description: 'Updated CV',
-      }],
+      [
+        {
+          id: 'cv-update',
+          date: '2020-01-02',
+          description: 'Updated CV',
+          color: '#d49b28',
+        },
+      ],
     );
 
     expect(result.labels[0]).toBe('2020-01-02');
@@ -32,18 +37,23 @@ describe('buildActivityChartData', () => {
     for (const [period, expectedDays] of periods) {
       const result = buildActivityChartData(
         DEFAULT_METRICS,
-        [{
-          id: 'old-event',
-          metricId: 'applications',
-          delta: 3,
-          createdAt: '2020-01-02T12:00:00',
-        }],
+        [
+          {
+            id: 'old-event',
+            metricId: 'applications',
+            delta: 3,
+            createdAt: '2020-01-02T12:00:00',
+          },
+        ],
         ['applications'],
-        [{
-          id: 'old-marker',
-          date: '2020-01-02',
-          description: 'Updated CV',
-        }],
+        [
+          {
+            id: 'old-marker',
+            date: '2020-01-02',
+            description: 'Updated CV',
+            color: '#d49b28',
+          },
+        ],
         period,
       );
 
@@ -84,20 +94,57 @@ describe('buildMetricTotals', () => {
     ];
 
     const referenceDate = new Date(2026, 0, 10, 12);
-    const totals = buildMetricTotals(
-      metrics,
-      events,
-      '7d',
-      referenceDate,
-    );
-    const allTimeTotals = buildMetricTotals(
-      metrics,
-      events,
-      'all',
-      referenceDate,
-    );
+    const totals = buildMetricTotals(metrics, events, '7d', referenceDate);
+    const allTimeTotals = buildMetricTotals(metrics, events, 'all', referenceDate);
 
     expect(totals.get('applications')).toBe(2);
     expect(allTimeTotals.get('applications')).toBe(5);
+  });
+});
+
+describe('calculateConversionForecast', () => {
+  const event = (metricId: string, delta = 1) => ({
+    id: crypto.randomUUID(),
+    metricId,
+    delta,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  it('returns nulls without results', () => {
+    expect(calculateConversionForecast([event('a')], 'a', 'b')).toEqual({
+      historicalAverage: null,
+      remainingUntilNext: null,
+    });
+  });
+
+  it('averages sources needed per result and counts what is left', () => {
+    const events = [
+      event('a'),
+      event('a'),
+      event('a'),
+      event('b'),
+      event('a'),
+      event('b'),
+      event('a'),
+    ];
+
+    expect(calculateConversionForecast(events, 'a', 'b')).toEqual({
+      historicalAverage: 2,
+      remainingUntilNext: 1,
+    });
+  });
+
+  it('never reports a negative remainder', () => {
+    const events = [event('a'), event('b'), event('a'), event('a')];
+
+    expect(calculateConversionForecast(events, 'a', 'b').remainingUntilNext).toBe(0);
+  });
+});
+
+describe('moveItem', () => {
+  it('moves items and rejects invalid indices', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a'], 0, 0)).toBeNull();
+    expect(moveItem(['a', 'b'], 0, 5)).toBeNull();
   });
 });

@@ -11,34 +11,38 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 
-import Chart from 'chart.js/auto';
-import type { ChartDataset, Plugin } from 'chart.js';
+import {
+  CategoryScale,
+  Chart,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+  type ChartDataset,
+  type Plugin,
+} from 'chart.js';
 
-import { normalizeChartSeries } from '../../dashboard.aggregations';
+import { normalizeChartSeries, type ChartSeries } from '../../dashboard.aggregations';
 import { DEFAULT_CHART_MARKER_COLOR } from '../../dashboard.defaults';
 import { isDashboardPeriod } from '../../dashboard.models';
 import { DashboardStore } from '../../dashboard.store';
-import type {
-  ChartMarker,
-  MetricId,
-} from '../../dashboard.models';
+import type { ChartMarker, MetricId } from '../../dashboard.models';
 
-import {
-  ChartSettings,
-  type ChartSettingsData,
-} from '../chart-settings/chart-settings';
+import { ChartSettings, type ChartSettingsData } from '../chart-settings/chart-settings';
 import {
   ChartMarkerEditor,
   type ChartMarkerEditorData,
   type ChartMarkerEditorResult,
 } from '../chart-marker-editor/chart-marker-editor';
 
+// Register only what the line chart uses (keeps the bundle small).
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip);
+
 const chartMarkerLines: Plugin<'line'> = {
   id: 'chartMarkerLines',
   beforeDatasetsDraw(chart) {
-    const markerDatasets = chart.data.datasets.filter(
-      (dataset) => dataset.yAxisID === 'yMarkers',
-    );
+    const markerDatasets = chart.data.datasets.filter((dataset) => dataset.yAxisID === 'yMarkers');
     const xScale = chart.scales['x'];
     const { top, bottom } = chart.chartArea;
     const positions = new Map<number, string>();
@@ -85,10 +89,12 @@ export class ActivityChart implements OnDestroy {
 
   private readonly dialog = inject(MatDialog);
 
-  private readonly canvas =
-    viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
 
   private chart?: Chart<'line', (number | null)[], string>;
+
+  /** Raw (non-normalized) series of the latest render, read by tooltips. */
+  private series: ChartSeries[] = [];
 
   constructor() {
     effect(() => {
@@ -99,6 +105,8 @@ export class ActivityChart implements OnDestroy {
       if (!canvas) {
         return;
       }
+
+      this.series = series;
 
       const datasets = series.map((metric) => ({
         label: metric.name,
@@ -120,23 +128,21 @@ export class ActivityChart implements OnDestroy {
         return {
           label: marker.description,
           data: labels.map((date) =>
-            date === marker.date
-              ? Math.max(0.1, 0.9 - sameDateCount * 0.08)
-              : null,
+            date === marker.date ? Math.max(0.1, 0.9 - sameDateCount * 0.08) : null,
           ),
           yAxisID: 'yMarkers',
-          borderColor: marker.color ?? DEFAULT_CHART_MARKER_COLOR,
-          backgroundColor: marker.color ?? DEFAULT_CHART_MARKER_COLOR,
+          borderColor: marker.color,
+          backgroundColor: marker.color,
           showLine: false,
           pointStyle: 'rectRot' as const,
           pointRadius: 5,
           pointHoverRadius: 7,
         };
       });
-      const allDatasets: ChartDataset<
-        'line',
-        (number | null)[]
-      >[] = [...datasets, ...markerDatasets];
+      const allDatasets: ChartDataset<'line', (number | null)[]>[] = [
+        ...datasets,
+        ...markerDatasets,
+      ];
 
       if (!this.chart) {
         this.chart = new Chart<'line', (number | null)[], string>(canvas, {
@@ -164,9 +170,8 @@ export class ActivityChart implements OnDestroy {
                       return context.dataset.label ?? '';
                     }
 
-                    const metric = series[context.datasetIndex];
                     const originalValue =
-                      metric.values[context.dataIndex];
+                      this.series[context.datasetIndex]?.values[context.dataIndex] ?? 0;
 
                     return `${context.dataset.label}: ${originalValue} (${context.formattedValue}%)`;
                   },
@@ -213,17 +218,16 @@ export class ActivityChart implements OnDestroy {
   }
 
   openSettings(): void {
-    const dialogRef = this.dialog.open<
+    const dialogRef = this.dialog.open<ChartSettings, ChartSettingsData, MetricId[]>(
       ChartSettings,
-      ChartSettingsData,
-      MetricId[]
-    >(ChartSettings, {
-      width: '360px',
-      data: {
-        metrics: this.store.metrics(),
-        selectedIds: this.store.chartMetricIds(),
+      {
+        width: '360px',
+        data: {
+          metrics: this.store.metrics(),
+          selectedIds: this.store.chartMetricIds(),
+        },
       },
-    });
+    );
 
     dialogRef.afterClosed().subscribe((selectedIds) => {
       if (selectedIds) {
@@ -243,10 +247,7 @@ export class ActivityChart implements OnDestroy {
   changePeriod(event: Event): void {
     const target = event.target;
 
-    if (
-      target instanceof HTMLSelectElement &&
-      isDashboardPeriod(target.value)
-    ) {
+    if (target instanceof HTMLSelectElement && isDashboardPeriod(target.value)) {
       this.store.setChartPeriod(target.value);
     }
   }

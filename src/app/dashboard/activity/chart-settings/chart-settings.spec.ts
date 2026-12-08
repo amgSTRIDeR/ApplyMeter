@@ -1,3 +1,4 @@
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChartSettings } from './chart-settings';
 
@@ -8,6 +9,10 @@ describe('ChartSettings', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChartSettings],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { metrics: [], selectedIds: [] } },
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChartSettings);

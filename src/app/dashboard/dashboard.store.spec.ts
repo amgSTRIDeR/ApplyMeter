@@ -1,0 +1,121 @@
+import { TestBed } from '@angular/core/testing';
+
+import { createDefaultAppState } from './dashboard.defaults';
+import type { PersistedAppState } from './dashboard.models';
+import { DashboardStore } from './dashboard.store';
+import { STORAGE_KEYS } from '../persistence/storage-keys';
+
+async function readStored(): Promise<PersistedAppState> {
+  const result = await chrome.storage.local.get(STORAGE_KEYS.state);
+  return result[STORAGE_KEYS.state] as PersistedAppState;
+}
+
+/** Lets queued storage reads/writes and change notifications run. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+}
+
+async function createStore(): Promise<DashboardStore> {
+  const store = TestBed.inject(DashboardStore);
+  await settle();
+  return store;
+}
+
+describe('DashboardStore', () => {
+  it('loads defaults when storage is empty', async () => {
+    const store = await createStore();
+
+    expect(store.isReady()).toBe(true);
+    expect(store.metrics().map((metric) => metric.id)).toEqual([
+      'applications',
+      'interviews',
+      'offers',
+      'rejections',
+    ]);
+  });
+
+  it('persists increments and never goes below zero', async () => {
+    const store = await createStore();
+
+    store.decrementMetric('applications');
+    store.incrementMetric('applications');
+    store.incrementMetric('applications');
+    store.decrementMetric('applications');
+    await settle();
+
+    expect(store.allTimeMetricTotals().get('applications')).toBe(1);
+    expect((await readStored()).events.map((event) => event.delta)).toEqual([1, 1, -1]);
+  });
+
+  it('keeps events written by the background worker', async () => {
+    const store = await createStore();
+
+    // Simulates the keyboard shortcut handled by the background worker.
+    const external = createDefaultAppState();
+    external.events.push({
+      id: 'from-background',
+      metricId: 'interviews',
+      delta: 1,
+      createdAt: new Date().toISOString(),
+    });
+    // The popup changes state first; the background write lands before the
+    // popup's save runs — previously the popup overwrote it.
+    store.incrementMetric('applications');
+    await chrome.storage.local.set({ [STORAGE_KEYS.state]: external });
+    await settle();
+
+    const stored = await readStored();
+    expect(stored.events.map((event) => event.metricId).sort()).toEqual([
+      'applications',
+      'interviews',
+    ]);
+    expect(store.allTimeMetricTotals().get('interviews')).toBe(1);
+  });
+
+  it('archives metrics together with their conversions', async () => {
+    const store = await createStore();
+
+    store.archiveMetric('interviews');
+    await settle();
+
+    expect(store.metrics().some((metric) => metric.id === 'interviews')).toBe(false);
+    expect(store.conversionRows()).toEqual([]);
+    expect((await readStored()).dashboardConfig.chartMetricIds).toEqual(['applications']);
+  });
+
+  it('rejects invalid conversions and markers', async () => {
+    const store = await createStore();
+
+    store.addConversion({
+      fromMetricId: 'applications',
+      toMetricId: 'interviews',
+    });
+    store.addConversion({
+      fromMetricId: 'offers',
+      toMetricId: 'offers',
+    });
+    store.addChartMarker({
+      date: '2999-01-01',
+      description: 'Future',
+      color: '#ffffff',
+    });
+
+    expect(store.conversions()).toHaveLength(2);
+    expect(store.chartMarkers()).toHaveLength(0);
+  });
+
+  it('reorders metrics', async () => {
+    const store = await createStore();
+
+    store.reorderMetrics(0, 2);
+
+    expect(store.metrics().map((metric) => metric.id)).toEqual([
+      'interviews',
+      'offers',
+      'applications',
+      'rejections',
+    ]);
+  });
+});

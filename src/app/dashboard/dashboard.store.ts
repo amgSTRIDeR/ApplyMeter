@@ -1,29 +1,35 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+
 import {
   buildActivityChartData,
+  buildConversionRows,
   buildMetricTotals,
+  moveItem,
+  sortByOrder,
 } from './dashboard.aggregations';
 import {
-  getLocalDateString,
-  parseLocalDate,
-} from './date-utils';
-import { ChromeStorage } from '../persistence/chrome-storage';
-import {
+  COLOR_PATTERN,
   createDefaultAppState,
-  DEFAULT_CHART_MARKER_COLOR,
+  MARKER_DESCRIPTION_MAX_LENGTH,
+  METRIC_NAME_MAX_LENGTH,
 } from './dashboard.defaults';
-import { isDashboardPeriod } from './dashboard.models';
-import type {
-  ChartMarker,
-  ChartMarkerData,
-  Conversion,
-  ConversionId,
-  DashboardPeriod,
-  Metric,
-  MetricEvent,
-  MetricId,
-  PersistedAppState,
+import {
+  isDashboardPeriod,
+  type ChartMarker,
+  type ChartMarkerData,
+  type ConversionData,
+  type ConversionId,
+  type DashboardConfig,
+  type DashboardPeriod,
+  type MetricData,
+  type MetricId,
+  type PersistedAppState,
 } from './dashboard.models';
+import { getLocalDateString, parseLocalDate } from './date-utils';
+import { ChromeStorage } from '../persistence/chrome-storage';
+
+/** A pure state transition; returns null when it does not apply. */
+type Mutation = (state: PersistedAppState) => PersistedAppState | null;
 
 @Injectable({
   providedIn: 'root',
@@ -31,166 +37,98 @@ import type {
 export class DashboardStore {
   private readonly storage = inject(ChromeStorage);
 
-  private readonly state = signal<PersistedAppState>(
-    createDefaultAppState(),
-  );
+  private readonly state = signal<PersistedAppState>(createDefaultAppState());
+
+  /** Mutations applied locally but not yet written to storage. */
+  private pending: Mutation[] = [];
+  private saveQueue: Promise<void> = Promise.resolve();
 
   readonly isLoading = signal(true);
   readonly loadError = signal(false);
   readonly saveError = signal(false);
+  readonly isReady = computed(() => !this.isLoading() && !this.loadError());
 
-  readonly metrics = computed(() => {
-    const state = this.state();
+  private readonly config = computed(() => this.state().dashboardConfig);
 
-    const order = new Map(
-      state.dashboardConfig.metricOrder.map(
-        (id, index) => [id, index] as const,
-      ),
-    );
+  readonly activeMetrics = computed(() =>
+    this.state().metrics.filter((metric) => !metric.archived),
+  );
 
-    return state.metrics
-      .filter((metric) => !metric.archived)
-      .sort(
-        (a, b) =>
-          (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-      );
-  });
+  /** Active metrics in dashboard order. */
+  readonly metrics = computed(() => sortByOrder(this.activeMetrics(), this.config().metricOrder));
 
   readonly allTimeMetricTotals = computed(() => {
-    const state = this.state();
+    const { metrics, events } = this.state();
 
-    return buildMetricTotals(state.metrics, state.events);
+    return buildMetricTotals(metrics, events);
   });
 
   readonly metricTotals = computed(() => {
-    const state = this.state();
+    const period = this.metricsPeriod();
 
-    return buildMetricTotals(
-      state.metrics,
-      state.events,
-      state.dashboardConfig.metricsPeriod ?? 'all',
-    );
+    if (period === 'all') {
+      return this.allTimeMetricTotals();
+    }
+
+    const { metrics, events } = this.state();
+
+    return buildMetricTotals(metrics, events, period);
   });
 
-  readonly chartMetricIds = computed(
-    () => this.state().dashboardConfig.chartMetricIds,
-  );
-
-  readonly chartPeriod = computed(
-    () => this.state().dashboardConfig.period,
-  );
-
-  readonly metricsPeriod = computed(
-    () => this.state().dashboardConfig.metricsPeriod ?? 'all',
-  );
-
-  readonly chartMarkers = computed(
-    () =>
-      (this.state().chartMarkers ?? []).map((marker) => ({
-        ...marker,
-        color: marker.color ?? DEFAULT_CHART_MARKER_COLOR,
-      })),
-  );
+  readonly chartMetricIds = computed(() => this.config().chartMetricIds);
+  readonly chartPeriod = computed(() => this.config().period);
+  readonly metricsPeriod = computed(() => this.config().metricsPeriod);
+  readonly chartMarkers = computed(() => this.state().chartMarkers);
+  readonly conversions = computed(() => this.state().conversions);
 
   readonly chartData = computed(() => {
-    const state = this.state();
+    const { metrics, events, chartMarkers, dashboardConfig } = this.state();
 
     return buildActivityChartData(
-      state.metrics,
-      state.events,
-      state.dashboardConfig.chartMetricIds,
-      state.chartMarkers ?? [],
-      state.dashboardConfig.period,
+      metrics,
+      events,
+      dashboardConfig.chartMetricIds,
+      chartMarkers,
+      dashboardConfig.period,
     );
   });
 
   readonly conversionRows = computed(() => {
-    const state = this.state();
-    const totals = this.allTimeMetricTotals();
+    const { conversions, events, dashboardConfig } = this.state();
 
-    const metrics = new Map(
-      state.metrics
-        .filter((metric) => !metric.archived)
-        .map((metric) => [metric.id, metric] as const),
+    return buildConversionRows(
+      conversions,
+      this.activeMetrics(),
+      events,
+      this.allTimeMetricTotals(),
+      dashboardConfig.conversionOrder,
     );
-
-    const order = new Map(
-      state.dashboardConfig.conversionOrder.map(
-        (id, index) => [id, index] as const,
-      ),
-    );
-
-    const events = [...state.events].sort(
-      (a, b) =>
-        Date.parse(a.createdAt) - Date.parse(b.createdAt),
-    );
-
-    return state.conversions
-      .filter(
-        (conversion) =>
-          metrics.has(conversion.fromMetricId) &&
-          metrics.has(conversion.toMetricId),
-      )
-      .sort(
-        (a, b) =>
-          (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-      )
-      .map((conversion) => {
-        const fromMetric = metrics.get(conversion.fromMetricId)!;
-        const toMetric = metrics.get(conversion.toMetricId)!;
-
-        const fromValue = totals.get(conversion.fromMetricId) ?? 0;
-        const toValue = totals.get(conversion.toMetricId) ?? 0;
-
-        const forecast = calculateConversionForecast(
-          events,
-          conversion.fromMetricId,
-          conversion.toMetricId,
-        );
-
-        return {
-          ...conversion,
-
-          fromName: fromMetric.name,
-          toName: toMetric.name,
-
-          fromValue,
-          toValue,
-
-          percentage:
-            fromValue > 0
-              ? Math.round((toValue / fromValue) * 100)
-              : null,
-
-          averagePerResult:
-            toValue > 0
-              ? Math.round((fromValue / toValue) * 10) / 10
-              : null,
-
-          ...forecast,
-        };
-      });
   });
-
-  private saveQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     void this.load();
+
+    const unwatch = this.storage.watchState((state) => {
+      if (this.isReady()) {
+        this.state.set(applyAll(state, this.pending));
+      }
+    });
+
+    inject(DestroyRef).onDestroy(unwatch);
   }
 
   private async load(): Promise<void> {
     try {
-      const state = await this.storage.load();
-
-      this.state.set(state);
-    } catch {
+      this.state.set(await this.storage.load());
+    } catch (error) {
+      console.error('ApplyMeter could not load data.', error);
       this.loadError.set(true);
     } finally {
       this.isLoading.set(false);
     }
   }
+
+  // ---------------------------------------------------------------- metrics
 
   incrementMetric(metricId: MetricId): void {
     this.changeMetric(metricId, 1);
@@ -200,638 +138,373 @@ export class DashboardStore {
     this.changeMetric(metricId, -1);
   }
 
-  reorderMetrics(previousIndex: number, currentIndex: number): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const metricIds = this.metrics().map((metric) => metric.id);
-
-    if (
-      previousIndex === currentIndex ||
-      previousIndex < 0 ||
-      currentIndex < 0 ||
-      previousIndex >= metricIds.length ||
-      currentIndex >= metricIds.length
-    ) {
-      return;
-    }
-
-    const [movedMetricId] = metricIds.splice(previousIndex, 1);
-
-    metricIds.splice(currentIndex, 0, movedMetricId);
-
-    const visibleIds = new Set(metricIds);
-
-    this.state.update((state) => ({
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        metricOrder: [
-          ...metricIds,
-          ...state.dashboardConfig.metricOrder.filter(
-            (id) => !visibleIds.has(id),
-          ),
-        ],
-      },
-    }));
-
-    this.persist();
-  }
-
-  setMetricsPeriod(period: DashboardPeriod): void {
-    if (
-      this.isLoading() ||
-      this.loadError() ||
-      !isDashboardPeriod(period)
-    ) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        metricsPeriod: period,
-      },
-    }));
-
-    this.persist();
-  }
-
-  addMetric(data: Pick<Metric, 'name' | 'icon' | 'color'>): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const name = data.name.trim();
-
-    if (!name) {
-      return;
-    }
-
-    const metric: Metric = {
-      id: crypto.randomUUID(),
-      name,
-      icon: data.icon,
-      color: data.color,
-      archived: false,
-    };
-
-    this.state.update((state) => ({
-      ...state,
-      metrics: [...state.metrics, metric],
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        metricOrder: [
-          ...state.dashboardConfig.metricOrder,
-          metric.id,
-        ],
-      },
-    }));
-
-    this.persist();
-  }
-
-  updateMetric(
-    metricId: MetricId,
-    data: Pick<Metric, 'name' | 'icon' | 'color'>,
-  ): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const name = data.name.trim();
-
-    if (!name) {
-      return;
-    }
-
-    const metricExists = this.state().metrics.some(
-      (metric) => metric.id === metricId && !metric.archived,
-    );
-
-    if (!metricExists) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      metrics: state.metrics.map((metric) =>
-        metric.id === metricId
-          ? {
-            ...metric,
-            name,
-            icon: data.icon,
-            color: data.color,
-          }
-          : metric,
-      ),
-    }));
-
-    this.persist();
-  }
-
-  archiveMetric(metricId: MetricId): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const metricExists = this.state().metrics.some(
-      (metric) => metric.id === metricId && !metric.archived,
-    );
-
-    if (!metricExists) {
-      return;
-    }
-
-    this.state.update((state) => {
-      const conversions = state.conversions.filter(
-        (conversion) =>
-          conversion.fromMetricId !== metricId &&
-          conversion.toMetricId !== metricId,
-      );
-
-      const conversionIds = new Set(
-        conversions.map((conversion) => conversion.id),
-      );
-
-      return {
-        ...state,
-
-        metrics: state.metrics.map((metric) =>
-          metric.id === metricId
-            ? { ...metric, archived: true }
-            : metric,
-        ),
-
-        conversions,
-
-        dashboardConfig: {
-          ...state.dashboardConfig,
-
-          metricOrder: state.dashboardConfig.metricOrder.filter(
-            (id) => id !== metricId,
-          ),
-
-          chartMetricIds: state.dashboardConfig.chartMetricIds.filter(
-            (id) => id !== metricId,
-          ),
-
-          conversionOrder: state.dashboardConfig.conversionOrder.filter(
-            (id) => conversionIds.has(id),
-          ),
-        },
-      };
-    });
-
-    this.persist();
-  }
-
-  addConversion(
-    data: Pick<Conversion, 'fromMetricId' | 'toMetricId'>,
-  ): void {
-    if (
-      this.isLoading() ||
-      this.loadError() ||
-      !this.isValidConversion(data)
-    ) {
-      return;
-    }
-
-    const conversion: Conversion = {
-      id: crypto.randomUUID(),
-      ...data,
-    };
-
-    this.state.update((state) => ({
-      ...state,
-      conversions: [...state.conversions, conversion],
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        conversionOrder: [
-          ...state.dashboardConfig.conversionOrder,
-          conversion.id,
-        ],
-      },
-    }));
-
-    this.persist();
-  }
-
-  updateConversion(
-    conversionId: ConversionId,
-    data: Pick<Conversion, 'fromMetricId' | 'toMetricId'>,
-  ): void {
-    if (
-      this.isLoading() ||
-      this.loadError() ||
-      !this.isValidConversion(data, conversionId)
-    ) {
-      return;
-    }
-
-    const exists = this.state().conversions.some(
-      (conversion) => conversion.id === conversionId,
-    );
-
-    if (!exists) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      conversions: state.conversions.map((conversion) =>
-        conversion.id === conversionId
-          ? { ...conversion, ...data }
-          : conversion,
-      ),
-    }));
-
-    this.persist();
-  }
-
-  deleteConversion(conversionId: ConversionId): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const exists = this.state().conversions.some(
-      (conversion) => conversion.id === conversionId,
-    );
-
-    if (!exists) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-
-      conversions: state.conversions.filter(
-        (conversion) => conversion.id !== conversionId,
-      ),
-
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        conversionOrder: state.dashboardConfig.conversionOrder.filter(
-          (id) => id !== conversionId,
-        ),
-      },
-    }));
-
-    this.persist();
-  }
-
-  reorderConversions(
-    previousIndex: number,
-    currentIndex: number,
-  ): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const ids = this.conversionRows().map(
-      (conversion) => conversion.id,
-    );
-
-    if (
-      previousIndex === currentIndex ||
-      previousIndex < 0 ||
-      currentIndex < 0 ||
-      previousIndex >= ids.length ||
-      currentIndex >= ids.length
-    ) {
-      return;
-    }
-
-    const [movedId] = ids.splice(previousIndex, 1);
-
-    ids.splice(currentIndex, 0, movedId);
-
-    this.state.update((state) => ({
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        conversionOrder: ids,
-      },
-    }));
-
-    this.persist();
-  }
-
-  private isValidConversion(
-    data: Pick<Conversion, 'fromMetricId' | 'toMetricId'>,
-    excludedId?: ConversionId,
-  ): boolean {
-    const state = this.state();
-
-    const activeIds = new Set(
-      state.metrics
-        .filter((metric) => !metric.archived)
-        .map((metric) => metric.id),
-    );
-
-    return (
-      data.fromMetricId !== data.toMetricId &&
-      activeIds.has(data.fromMetricId) &&
-      activeIds.has(data.toMetricId) &&
-      !state.conversions.some(
-        (conversion) =>
-          conversion.id !== excludedId &&
-          conversion.fromMetricId === data.fromMetricId &&
-          conversion.toMetricId === data.toMetricId,
-      )
-    );
-  }
-
-  setChartMetrics(metricIds: MetricId[]): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const activeIds = new Set(
-      this.metrics().map((metric) => metric.id),
-    );
-
-    const selectedIds = [...new Set(metricIds)].filter(
-      (id) => activeIds.has(id),
-    );
-
-    this.state.update((state) => ({
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        chartMetricIds: selectedIds,
-      },
-    }));
-
-    this.persist();
-  }
-
-  setChartPeriod(period: DashboardPeriod): void {
-    if (
-      this.isLoading() ||
-      this.loadError() ||
-      !isDashboardPeriod(period)
-    ) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        period,
-      },
-    }));
-
-    this.persist();
-  }
-
-  addChartMarker(data: ChartMarkerData): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const date = data.date.trim();
-    const description = data.description.trim();
-
-    if (
-      !parseLocalDate(date) ||
-      date > getLocalDateString(new Date()) ||
-      !description ||
-      description.length > 120 ||
-      !/^#[0-9a-fA-F]{6}$/.test(data.color)
-    ) {
-      return;
-    }
-
-    const marker: ChartMarker = {
-      id: crypto.randomUUID(),
-      date,
-      description,
-      color: data.color,
-    };
-
-    this.state.update((state) => ({
-      ...state,
-      chartMarkers: [...(state.chartMarkers ?? []), marker],
-    }));
-
-    this.persist();
-  }
-
-  updateChartMarker(
-    markerId: ChartMarker['id'],
-    data: ChartMarkerData,
-  ): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const date = data.date.trim();
-    const description = data.description.trim();
-
-    if (
-      !this.state().chartMarkers?.some((marker) => marker.id === markerId) ||
-      !parseLocalDate(date) ||
-      date > getLocalDateString(new Date()) ||
-      !description ||
-      description.length > 120 ||
-      !/^#[0-9a-fA-F]{6}$/.test(data.color)
-    ) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      chartMarkers: (state.chartMarkers ?? []).map((marker) =>
-        marker.id === markerId
-          ? {
-              ...marker,
-              date,
-              description,
-              color: data.color,
-            }
-          : marker,
-      ),
-    }));
-
-    this.persist();
-  }
-
-  deleteChartMarker(markerId: ChartMarker['id']): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const markers = this.state().chartMarkers ?? [];
-
-    if (!markers.some((marker) => marker.id === markerId)) {
-      return;
-    }
-
-    this.state.update((state) => ({
-      ...state,
-      chartMarkers: (state.chartMarkers ?? []).filter(
-        (marker) => marker.id !== markerId,
-      ),
-    }));
-
-    this.persist();
-  }
-
-  exportData(): PersistedAppState {
-    if (this.isLoading() || this.loadError()) {
-      throw new Error('Dashboard is not ready.');
-    }
-
-    return structuredClone(this.state());
-  }
-
-  async importData(data: PersistedAppState): Promise<void> {
-    if (this.isLoading() || this.loadError()) {
-      throw new Error('Dashboard is not ready.');
-    }
-
-    await this.saveQueue;
-
-    const normalizedData = {
-      ...data,
-      dashboardConfig: {
-        ...data.dashboardConfig,
-        metricsPeriod:
-          data.dashboardConfig.metricsPeriod ?? 'all',
-      },
-      chartMarkers: (data.chartMarkers ?? []).map((marker) => ({
-        ...marker,
-        color: marker.color ?? DEFAULT_CHART_MARKER_COLOR,
-      })),
-    };
-
-    await this.storage.save(normalizedData);
-
-    this.state.set(normalizedData);
-    this.saveError.set(false);
-  }
-
   private changeMetric(metricId: MetricId, delta: number): void {
-    if (this.isLoading() || this.loadError()) {
-      return;
-    }
-
-    const metric = this.state().metrics.find(
-      (item) => item.id === metricId && !item.archived,
-    );
-
-    if (!metric) {
-      return;
-    }
-
-    const currentValue =
-      this.allTimeMetricTotals().get(metricId) ?? 0;
-
-    if (currentValue + delta < 0) {
-      return;
-    }
-
-    const event: MetricEvent = {
+    const event = {
       id: crypto.randomUUID(),
       metricId,
       delta,
       createdAt: new Date().toISOString(),
     };
 
-    this.state.update((state) => ({
-      ...state,
-      events: [...state.events, event],
-    }));
+    this.mutate((state) => {
+      if (!hasActiveMetric(state, metricId) || state.events.some((item) => item.id === event.id)) {
+        return null;
+      }
 
-    this.persist();
+      const current = state.events.reduce(
+        (sum, item) => (item.metricId === metricId ? sum + item.delta : sum),
+        0,
+      );
+
+      return current + delta < 0 ? null : { ...state, events: [...state.events, event] };
+    });
   }
 
-  private persist(): void {
-    const snapshot = this.state();
+  addMetric(data: MetricData): void {
+    const metricData = sanitizeMetric(data);
+
+    if (!metricData) {
+      return;
+    }
+
+    const id = crypto.randomUUID();
+
+    this.mutate((state) =>
+      state.metrics.some((metric) => metric.id === id)
+        ? null
+        : {
+            ...state,
+            metrics: [...state.metrics, { id, archived: false, ...metricData }],
+            dashboardConfig: {
+              ...state.dashboardConfig,
+              metricOrder: [...state.dashboardConfig.metricOrder, id],
+            },
+          },
+    );
+  }
+
+  updateMetric(metricId: MetricId, data: MetricData): void {
+    const metricData = sanitizeMetric(data);
+
+    if (!metricData) {
+      return;
+    }
+
+    this.mutate((state) =>
+      hasActiveMetric(state, metricId)
+        ? {
+            ...state,
+            metrics: state.metrics.map((metric) =>
+              metric.id === metricId ? { ...metric, ...metricData } : metric,
+            ),
+          }
+        : null,
+    );
+  }
+
+  /** Hides a metric; its history is kept, related conversions are removed. */
+  archiveMetric(metricId: MetricId): void {
+    this.mutate((state) => {
+      if (!hasActiveMetric(state, metricId)) {
+        return null;
+      }
+
+      const conversions = state.conversions.filter(
+        (conversion) => conversion.fromMetricId !== metricId && conversion.toMetricId !== metricId,
+      );
+      const conversionIds = new Set(conversions.map((item) => item.id));
+      const config = state.dashboardConfig;
+
+      return {
+        ...state,
+        metrics: state.metrics.map((metric) =>
+          metric.id === metricId ? { ...metric, archived: true } : metric,
+        ),
+        conversions,
+        dashboardConfig: {
+          ...config,
+          metricOrder: config.metricOrder.filter((id) => id !== metricId),
+          chartMetricIds: config.chartMetricIds.filter((id) => id !== metricId),
+          conversionOrder: config.conversionOrder.filter((id) => conversionIds.has(id)),
+        },
+      };
+    });
+  }
+
+  reorderMetrics(previousIndex: number, currentIndex: number): void {
+    const ids = moveItem(
+      this.metrics().map((metric) => metric.id),
+      previousIndex,
+      currentIndex,
+    );
+
+    if (ids) {
+      const visible = new Set(ids);
+
+      this.updateConfig((config) => ({
+        metricOrder: [...ids, ...config.metricOrder.filter((id) => !visible.has(id))],
+      }));
+    }
+  }
+
+  setMetricsPeriod(period: DashboardPeriod): void {
+    if (isDashboardPeriod(period)) {
+      this.updateConfig(() => ({ metricsPeriod: period }));
+    }
+  }
+
+  // ------------------------------------------------------------ conversions
+
+  addConversion(data: ConversionData): void {
+    const conversion = { id: crypto.randomUUID(), ...data };
+
+    this.mutate((state) =>
+      isValidConversion(state, data) && !state.conversions.some((item) => item.id === conversion.id)
+        ? {
+            ...state,
+            conversions: [...state.conversions, conversion],
+            dashboardConfig: {
+              ...state.dashboardConfig,
+              conversionOrder: [...state.dashboardConfig.conversionOrder, conversion.id],
+            },
+          }
+        : null,
+    );
+  }
+
+  updateConversion(conversionId: ConversionId, data: ConversionData): void {
+    this.mutate((state) =>
+      state.conversions.some((item) => item.id === conversionId) &&
+      isValidConversion(state, data, conversionId)
+        ? {
+            ...state,
+            conversions: state.conversions.map((item) =>
+              item.id === conversionId ? { ...item, ...data } : item,
+            ),
+          }
+        : null,
+    );
+  }
+
+  deleteConversion(conversionId: ConversionId): void {
+    this.mutate((state) =>
+      state.conversions.some((item) => item.id === conversionId)
+        ? {
+            ...state,
+            conversions: state.conversions.filter((item) => item.id !== conversionId),
+            dashboardConfig: {
+              ...state.dashboardConfig,
+              conversionOrder: state.dashboardConfig.conversionOrder.filter(
+                (id) => id !== conversionId,
+              ),
+            },
+          }
+        : null,
+    );
+  }
+
+  reorderConversions(previousIndex: number, currentIndex: number): void {
+    const ids = moveItem(
+      this.conversionRows().map((conversion) => conversion.id),
+      previousIndex,
+      currentIndex,
+    );
+
+    if (ids) {
+      this.updateConfig(() => ({ conversionOrder: ids }));
+    }
+  }
+
+  // ------------------------------------------------------------------ chart
+
+  setChartMetrics(metricIds: MetricId[]): void {
+    this.mutate((state) => {
+      const activeIds = new Set(
+        state.metrics.filter((item) => !item.archived).map((item) => item.id),
+      );
+
+      return {
+        ...state,
+        dashboardConfig: {
+          ...state.dashboardConfig,
+          chartMetricIds: [...new Set(metricIds)].filter((id) => activeIds.has(id)),
+        },
+      };
+    });
+  }
+
+  setChartPeriod(period: DashboardPeriod): void {
+    if (isDashboardPeriod(period)) {
+      this.updateConfig(() => ({ period }));
+    }
+  }
+
+  addChartMarker(data: ChartMarkerData): void {
+    const markerData = sanitizeMarker(data);
+
+    if (!markerData) {
+      return;
+    }
+
+    const marker: ChartMarker = { id: crypto.randomUUID(), ...markerData };
+
+    this.mutate((state) =>
+      state.chartMarkers.some((item) => item.id === marker.id)
+        ? null
+        : { ...state, chartMarkers: [...state.chartMarkers, marker] },
+    );
+  }
+
+  updateChartMarker(markerId: ChartMarker['id'], data: ChartMarkerData): void {
+    const markerData = sanitizeMarker(data);
+
+    if (!markerData) {
+      return;
+    }
+
+    this.mutate((state) =>
+      state.chartMarkers.some((marker) => marker.id === markerId)
+        ? {
+            ...state,
+            chartMarkers: state.chartMarkers.map((marker) =>
+              marker.id === markerId ? { ...marker, ...markerData } : marker,
+            ),
+          }
+        : null,
+    );
+  }
+
+  deleteChartMarker(markerId: ChartMarker['id']): void {
+    this.mutate((state) =>
+      state.chartMarkers.some((marker) => marker.id === markerId)
+        ? {
+            ...state,
+            chartMarkers: state.chartMarkers.filter((marker) => marker.id !== markerId),
+          }
+        : null,
+    );
+  }
+
+  // ----------------------------------------------------------------- backup
+
+  exportData(): PersistedAppState {
+    if (!this.isReady()) {
+      throw new Error('Dashboard is not ready.');
+    }
+
+    return structuredClone(this.state());
+  }
+
+  /** Replaces all data; `state` must already be validated. */
+  async importData(state: PersistedAppState): Promise<void> {
+    if (!this.isReady()) {
+      throw new Error('Dashboard is not ready.');
+    }
+
+    this.mutate(() => state);
+    await this.saveQueue;
+
+    if (this.saveError()) {
+      throw new Error('Failed to save imported data.');
+    }
+  }
+
+  // --------------------------------------------------------------- internal
+
+  private updateConfig(patch: (config: DashboardConfig) => Partial<DashboardConfig>): void {
+    this.mutate((state) => ({
+      ...state,
+      dashboardConfig: {
+        ...state.dashboardConfig,
+        ...patch(state.dashboardConfig),
+      },
+    }));
+  }
+
+  /**
+   * Applies a mutation optimistically and persists it by re-applying it to
+   * the latest stored state, so writes made by other extension contexts
+   * (e.g. the keyboard shortcut handled by the background worker) are kept.
+   */
+  private mutate(mutation: Mutation): void {
+    if (!this.isReady()) {
+      return;
+    }
+
+    const next = mutation(this.state());
+
+    if (!next) {
+      return;
+    }
+
+    this.state.set(next);
+    this.pending.push(mutation);
 
     this.saveQueue = this.saveQueue
-      .then(() => this.storage.save(snapshot))
-      .then(() => {
+      .then(async () => {
+        const latest = await this.storage.load();
+        const merged = mutation(latest) ?? latest;
+
+        // Drop it before writing: the change notification for this write
+        // must not re-apply the mutation on top of its own result.
+        this.pending = this.pending.filter((item) => item !== mutation);
+        await this.storage.save(merged);
         this.saveError.set(false);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        this.pending = this.pending.filter((item) => item !== mutation);
+        console.error('ApplyMeter could not save changes.', error);
         this.saveError.set(true);
       });
   }
 }
 
-function calculateConversionForecast(
-  events: MetricEvent[],
-  fromMetricId: MetricId,
-  toMetricId: MetricId,
-): {
-  historicalAverage: number | null;
-  remainingUntilNext: number | null;
-} {
-  const resultEventIndices: number[] = [];
+function applyAll(state: PersistedAppState, mutations: readonly Mutation[]): PersistedAppState {
+  return mutations.reduce((current, mutation) => mutation(current) ?? current, state);
+}
 
-  for (let index = 0; index < events.length; index++) {
-    const event = events[index];
+function hasActiveMetric(state: PersistedAppState, metricId: MetricId): boolean {
+  return state.metrics.some((metric) => metric.id === metricId && !metric.archived);
+}
 
-    if (event.metricId !== toMetricId) {
-      continue;
-    }
+function isValidConversion(
+  state: PersistedAppState,
+  data: ConversionData,
+  excludedId?: ConversionId,
+): boolean {
+  return (
+    data.fromMetricId !== data.toMetricId &&
+    hasActiveMetric(state, data.fromMetricId) &&
+    hasActiveMetric(state, data.toMetricId) &&
+    !state.conversions.some(
+      (conversion) =>
+        conversion.id !== excludedId &&
+        conversion.fromMetricId === data.fromMetricId &&
+        conversion.toMetricId === data.toMetricId,
+    )
+  );
+}
 
-    if (event.delta > 0) {
-      for (let count = 0; count < event.delta; count++) {
-        resultEventIndices.push(index);
-      }
-    } else {
-      resultEventIndices.splice(
-        Math.max(0, resultEventIndices.length + event.delta),
-      );
-    }
-  }
+function sanitizeMetric(data: MetricData): MetricData | null {
+  const name = data.name.trim();
 
-  if (resultEventIndices.length === 0) {
-    return {
-      historicalAverage: null,
-      remainingUntilNext: null,
-    };
-  }
+  return name &&
+    name.length <= METRIC_NAME_MAX_LENGTH &&
+    data.icon &&
+    COLOR_PATTERN.test(data.color)
+    ? { name, icon: data.icon, color: data.color }
+    : null;
+}
 
-  let sourceSinceLastResult = 0;
-  let completedSourceTotal = 0;
-  let resultIndex = 0;
+function sanitizeMarker(data: ChartMarkerData): ChartMarkerData | null {
+  const date = data.date.trim();
+  const description = data.description.trim();
 
-  for (let index = 0; index < events.length; index++) {
-    const event = events[index];
-
-    if (event.metricId === fromMetricId) {
-      sourceSinceLastResult += event.delta;
-    }
-
-    while (resultEventIndices[resultIndex] === index) {
-      completedSourceTotal += sourceSinceLastResult;
-      sourceSinceLastResult = 0;
-      resultIndex++;
-    }
-  }
-
-  const historicalAverage =
-    completedSourceTotal / resultEventIndices.length;
-
-  if (historicalAverage <= 0) {
-    return {
-      historicalAverage: null,
-      remainingUntilNext: null,
-    };
-  }
-
-  return {
-    historicalAverage:
-      Math.round(historicalAverage * 10) / 10,
-
-    remainingUntilNext:
-      Math.ceil(historicalAverage) - sourceSinceLastResult,
-  };
+  return parseLocalDate(date) &&
+    date <= getLocalDateString(new Date()) &&
+    description &&
+    description.length <= MARKER_DESCRIPTION_MAX_LENGTH &&
+    COLOR_PATTERN.test(data.color)
+    ? { date, description, color: data.color }
+    : null;
 }

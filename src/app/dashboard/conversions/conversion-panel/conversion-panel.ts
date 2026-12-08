@@ -1,15 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import {
-  CdkDrag,
-  CdkDragDrop,
-  CdkDragHandle,
-  CdkDropList,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -17,10 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 
 import { DashboardStore } from '../../dashboard.store';
 
-import type {
-  Conversion,
-  ConversionId,
-} from '../../dashboard.models';
+import type { Conversion, ConversionId } from '../../dashboard.models';
 
 import {
   ConversionEditor,
@@ -30,13 +18,7 @@ import {
 
 @Component({
   selector: 'app-conversion-panel',
-  imports: [
-    CdkDrag,
-    CdkDragHandle,
-    CdkDropList,
-    MatButtonModule,
-    MatMenuModule,
-  ],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, MatButtonModule, MatMenuModule],
   templateUrl: './conversion-panel.html',
   styleUrl: './conversion-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +32,7 @@ export class ConversionPanel {
     const data: ConversionEditorData = {
       conversion,
       metrics: this.store.metrics(),
-      existingConversions: this.store.conversionRows(),
+      existingConversions: this.store.conversions(),
     };
 
     const dialogRef = this.dialog.open<
@@ -80,9 +62,6 @@ export class ConversionPanel {
   }
 
   onDrop(event: CdkDragDrop<unknown>): void {
-    this.store.reorderConversions(
-      event.previousIndex,
-      event.currentIndex,
-    );
+    this.store.reorderConversions(event.previousIndex, event.currentIndex);
   }
 }

@@ -1,8 +1,6 @@
 <section class="settings-page">
   <header class="settings-page__header">
-    <a mat-button routerLink="/">
-      ← Back
-    </a>
+    <a mat-button routerLink="/"> ← Back </a>
 
     <h2>Settings</h2>
   </header>
@@ -11,19 +9,16 @@
     <h3>Quick actions</h3>
 
     <p class="settings-page__description">
-      Choose how the extension icon behaves and which metric quick
-      actions increase.
+      Choose how the extension icon behaves and which metric quick actions increase.
     </p>
 
-    <label class="settings-page__label" for="toolbar-action">
-      Clicking the extension icon
-    </label>
+    <label class="settings-page__label" for="toolbar-action"> Clicking the extension icon </label>
 
     <select
       id="toolbar-action"
-      [value]="toolbarAction()"
-      [disabled]="isLoadingQuickActions() || isSavingQuickActions()"
-      (change)="updateToolbarAction($event)"
+      [value]="quickActions()?.toolbarAction ?? 'open-widget'"
+      [disabled]="quickActionsDisabled()"
+      (change)="updateToolbarAction($any($event.target).value)"
     >
       <option value="open-widget">Open the dashboard widget</option>
       <option value="increment-metric">Increase the selected metric</option>
@@ -36,28 +31,23 @@
     <select
       id="hotkey-metric"
       [value]="hotkeyMetricId()"
-      [disabled]="
-        isLoadingQuickActions() ||
-        isSavingQuickActions() ||
-        availableMetrics().length === 0
-      "
-      (change)="updateHotkeyMetric($event)"
+      [disabled]="quickActionsDisabled() || store.metrics().length === 0"
+      (change)="updateHotkeyMetric($any($event.target).value)"
     >
-      @for (metric of availableMetrics(); track metric.id) {
-        <option [value]="metric.id">
+      @for (metric of store.metrics(); track metric.id) {
+        <option [value]="metric.id" [selected]="metric.id === hotkeyMetricId()">
           {{ metric.name }}
         </option>
       }
     </select>
 
     <p class="settings-page__description">
-      The single keyboard shortcut increases this metric. Assign its
-      key combination in Chrome.
+      The single keyboard shortcut increases this metric. Assign its key combination in Chrome.
     </p>
 
     <div class="settings-page__shortcut-row">
       <span>Current shortcut</span>
-      <kbd>{{ shortcutAssignment()?.shortcut ?? 'Loading...' }}</kbd>
+      <kbd>{{ shortcut() ?? 'Loading...' }}</kbd>
     </div>
 
     @if (shortcutError()) {
@@ -66,13 +56,9 @@
       </p>
     }
 
-    <a
-      href="chrome://extensions/shortcuts"
-      target="_blank"
-      rel="noopener"
-    >
+    <button mat-button type="button" (click)="openShortcutSettings()">
       Assign or change key combinations in Chrome
-    </a>
+    </button>
 
     <p class="settings-page__description">
       Right-click a page or the extension icon to increase any active metric.
@@ -80,42 +66,35 @@
 
     <h3 class="settings-page__subheading">Extension icon counter</h3>
 
-    <label class="settings-page__label" for="badge-metric">
-      Metric shown on the icon
-    </label>
+    <label class="settings-page__label" for="badge-metric"> Metric shown on the icon </label>
 
     <select
       id="badge-metric"
       [value]="badgeMetricId()"
-      [disabled]="
-        isLoadingQuickActions() ||
-        isSavingQuickActions()
-      "
-      (change)="updateBadgeMetric($event)"
+      [disabled]="quickActionsDisabled()"
+      (change)="updateBadgeMetric($any($event.target).value)"
     >
-      <option value="none">Don't show counter</option>
-      @for (metric of availableMetrics(); track metric.id) {
-        <option [value]="metric.id">
+      <option [value]="badgeHidden">Don't show counter</option>
+      @for (metric of store.metrics(); track metric.id) {
+        <option [value]="metric.id" [selected]="metric.id === badgeMetricId()">
           {{ metric.name }}
         </option>
       }
     </select>
 
-    <label class="settings-page__label" for="badge-period">
-      Period shown on the icon
-    </label>
+    <label class="settings-page__label" for="badge-period"> Period shown on the icon </label>
 
     <select
       id="badge-period"
-      [value]="badgePeriod()"
-      [disabled]="isLoadingQuickActions() || isSavingQuickActions()"
-      (change)="updateBadgePeriod($event)"
+      [value]="quickActions()?.badgePeriod ?? 'today'"
+      [disabled]="quickActionsDisabled()"
+      (change)="updateBadgePeriod($any($event.target).value)"
     >
-      <option value="today">Today</option>
-      <option value="7d">Last 7 days</option>
-      <option value="30d">Last 30 days</option>
-      <option value="90d">Last 90 days</option>
-      <option value="all">All time</option>
+      @for (period of badgePeriods; track period) {
+        <option [value]="period" [selected]="period === (quickActions()?.badgePeriod ?? 'today')">
+          {{ periodLabels[period] }}
+        </option>
+      }
     </select>
 
     <p class="settings-page__description">
@@ -133,8 +112,8 @@
     <h3>Backup & Restore</h3>
 
     <p class="settings-page__description">
-      Export all your ApplyMeter data, including metrics,
-      activity history, conversions, and dashboard settings.
+      Export all your ApplyMeter data, including metrics, activity history, conversions, and
+      dashboard settings.
     </p>
 
     <input
@@ -162,11 +141,7 @@
       <button
         mat-flat-button
         type="button"
-        [disabled]="
-          store.isLoading() ||
-          store.loadError() ||
-          isImporting()
-        "
+        [disabled]="store.isLoading() || store.loadError() || isImporting()"
         (click)="backupFile.click()"
       >
         {{ isImporting() ? 'Importing...' : 'Import data' }}

@@ -10,6 +10,8 @@ export interface Metric {
   archived: boolean;
 }
 
+export type MetricData = Pick<Metric, 'name' | 'icon' | 'color'>;
+
 export interface MetricEvent {
   id: MetricEventId;
   metricId: MetricId;
@@ -21,15 +23,10 @@ export interface ChartMarker {
   id: string;
   date: string;
   description: string;
-  color?: string;
+  color: string;
 }
 
-export type ChartMarkerData = Pick<
-  ChartMarker,
-  'date' | 'description'
-> & {
-  color: string;
-};
+export type ChartMarkerData = Pick<ChartMarker, 'date' | 'description' | 'color'>;
 
 export interface Conversion {
   id: ConversionId;
@@ -37,20 +34,29 @@ export interface Conversion {
   toMetricId: MetricId;
 }
 
+export type ConversionData = Pick<Conversion, 'fromMetricId' | 'toMetricId'>;
+
 export type DashboardPeriod = '7d' | '30d' | '90d' | 'all';
 export type BadgePeriod = 'today' | DashboardPeriod;
 
-export function isBadgePeriod(value: unknown): value is BadgePeriod {
-  return value === 'today' || isDashboardPeriod(value);
-}
+export const DASHBOARD_PERIODS: readonly DashboardPeriod[] = ['7d', '30d', '90d', 'all'];
+
+export const BADGE_PERIODS: readonly BadgePeriod[] = ['today', ...DASHBOARD_PERIODS];
+
+export const PERIOD_LABELS: Record<BadgePeriod, string> = {
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '90d': 'Last 90 days',
+  all: 'All time',
+};
 
 export function isDashboardPeriod(value: unknown): value is DashboardPeriod {
-  return (
-    value === '7d' ||
-    value === '30d' ||
-    value === '90d' ||
-    value === 'all'
-  );
+  return DASHBOARD_PERIODS.includes(value as DashboardPeriod);
+}
+
+export function isBadgePeriod(value: unknown): value is BadgePeriod {
+  return BADGE_PERIODS.includes(value as BadgePeriod);
 }
 
 export interface DashboardConfig {
@@ -58,14 +64,14 @@ export interface DashboardConfig {
   chartMetricIds: MetricId[];
   conversionOrder: ConversionId[];
   period: DashboardPeriod;
-  metricsPeriod?: DashboardPeriod;
+  metricsPeriod: DashboardPeriod;
 }
 
 export interface PersistedAppState {
   schemaVersion: number;
   metrics: Metric[];
   events: MetricEvent[];
-  chartMarkers?: ChartMarker[];
+  chartMarkers: ChartMarker[];
   conversions: Conversion[];
   dashboardConfig: DashboardConfig;
 }

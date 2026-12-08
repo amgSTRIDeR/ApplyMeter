@@ -1,18 +1,8 @@
 <header class="app-header">
-  <a
-    class="app-header__brand"
-    routerLink="/"
-  >
-    <img
-      class="app-header__logo"
-      src="applymeter-icon.png"
-      alt=""
-      aria-hidden="true"
-    />
+  <a class="app-header__brand" routerLink="/">
+    <img class="app-header__logo" src="applymeter-icon.png" alt="" aria-hidden="true" />
 
-    <span class="app-header__title">
-      ApplyMeter
-    </span>
+    <span class="app-header__title"> ApplyMeter </span>
   </a>
 
   <div class="app-header__actions">
@@ -23,14 +13,9 @@
       [matMenuTriggerFor]="metricsPeriodMenu"
       [disabled]="store.isLoading() || store.loadError()"
     >
-      {{ periodLabel() }}
+      {{ periodLabels[store.metricsPeriod()] }}
 
-      <span
-        class="app-header__chevron"
-        aria-hidden="true"
-      >
-        ▾
-      </span>
+      <span class="app-header__chevron" aria-hidden="true"> ▾ </span>
     </button>
 
     <button
@@ -55,16 +40,8 @@
       </svg>
     </button>
 
-    <a
-      mat-icon-button
-      routerLink="/settings"
-      aria-label="settings"
-      class="app-header__settings"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
+    <a mat-icon-button routerLink="/settings" aria-label="settings" class="app-header__settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94
              7.43 7.43 0 0 0-.05-.94l2.03-1.58
@@ -93,32 +70,10 @@
   </div>
 
   <mat-menu #metricsPeriodMenu="matMenu">
-    <button
-      mat-menu-item
-      (click)="store.setMetricsPeriod('7d')"
-    >
-      Last 7 days
-    </button>
-
-    <button
-      mat-menu-item
-      (click)="store.setMetricsPeriod('30d')"
-    >
-      Last 30 days
-    </button>
-
-    <button
-      mat-menu-item
-      (click)="store.setMetricsPeriod('90d')"
-    >
-      Last 90 days
-    </button>
-
-    <button
-      mat-menu-item
-      (click)="store.setMetricsPeriod('all')"
-    >
-      All time
-    </button>
+    @for (period of periods; track period) {
+      <button mat-menu-item (click)="store.setMetricsPeriod(period)">
+        {{ periodLabels[period] }}
+      </button>
+    }
   </mat-menu>
 </header>

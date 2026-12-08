@@ -1,121 +1,73 @@
 import { Injectable } from '@angular/core';
 
+import type { PersistedAppState } from '../dashboard/dashboard.models';
+import { normalizeState } from './state-normalizer';
 import {
-  createDefaultAppState,
-  DEFAULT_CHART_MARKER_COLOR,
-} from '../dashboard/dashboard.defaults';
-import {
-  isBadgePeriod,
-  isDashboardPeriod,
-  type BadgePeriod,
-  type PersistedAppState,
-} from '../dashboard/dashboard.models';
+  parseQuickActionSettings,
+  QUICK_ACTION_STORAGE_KEYS,
+  STORAGE_KEYS,
+  type QuickActionSettings,
+} from './storage-keys';
 
-const STORAGE_KEY = 'applymeter.state';
-const TOOLBAR_ACTION_KEY = 'applymeter.toolbarAction';
-const HOTKEY_METRIC_KEY = 'applymeter.hotkeyMetricId';
-const BADGE_METRIC_KEY = 'applymeter.badgeMetricId';
-const BADGE_PERIOD_KEY = 'applymeter.badgePeriod';
+type QuickActionStorageKey = Exclude<
+  (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS],
+  typeof STORAGE_KEYS.state
+>;
 
-export type ToolbarAction = 'open-widget' | 'increment-metric';
+const QUICK_ACTION_KEY: Record<keyof QuickActionSettings, QuickActionStorageKey> = {
+  toolbarAction: STORAGE_KEYS.toolbarAction,
+  hotkeyMetricId: STORAGE_KEYS.hotkeyMetricId,
+  badgeMetricId: STORAGE_KEYS.badgeMetricId,
+  badgePeriod: STORAGE_KEYS.badgePeriod,
+};
 
+/**
+ * Thin wrapper around `chrome.storage.local`. Side effects such as updating
+ * the toolbar popup or badge are handled by the background service worker,
+ * which listens to storage changes.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class ChromeStorage {
   async load(): Promise<PersistedAppState> {
-    const result = await chrome.storage.local.get(STORAGE_KEY);
-    const state = result[STORAGE_KEY] as PersistedAppState | undefined;
+    const result = await chrome.storage.local.get(STORAGE_KEYS.state);
 
-    if (!state) {
-      return createDefaultAppState();
-    }
-
-    return {
-      ...state,
-      dashboardConfig: {
-        ...state.dashboardConfig,
-        metricsPeriod: isDashboardPeriod(
-          state.dashboardConfig.metricsPeriod,
-        )
-          ? state.dashboardConfig.metricsPeriod
-          : 'all',
-      },
-      chartMarkers: (state.chartMarkers ?? []).map((marker) => ({
-        ...marker,
-        color: marker.color ?? DEFAULT_CHART_MARKER_COLOR,
-      })),
-    };
+    return normalizeState(result[STORAGE_KEYS.state]);
   }
 
   async save(state: PersistedAppState): Promise<void> {
-    await chrome.storage.local.set({
-      [STORAGE_KEY]: state,
-    });
+    await chrome.storage.local.set({ [STORAGE_KEYS.state]: state });
   }
 
-  async loadToolbarAction(): Promise<ToolbarAction> {
-    const result = await chrome.storage.local.get(TOOLBAR_ACTION_KEY);
+  /**
+   * Notifies about state written by another extension context (background
+   * worker, another popup or tab). Returns an unsubscribe function.
+   */
+  watchState(listener: (state: PersistedAppState) => void): () => void {
+    const handler = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+      const change = changes[STORAGE_KEYS.state];
 
-    return result[TOOLBAR_ACTION_KEY] === 'increment-metric'
-      ? 'increment-metric'
-      : 'open-widget';
+      if (areaName === 'local' && change) {
+        listener(normalizeState(change.newValue));
+      }
+    };
+
+    chrome.storage.onChanged.addListener(handler);
+
+    return () => chrome.storage.onChanged.removeListener(handler);
   }
 
-  async saveToolbarAction(action: ToolbarAction): Promise<void> {
-    await chrome.storage.local.set({
-      [TOOLBAR_ACTION_KEY]: action,
-    });
+  async loadQuickActions(): Promise<QuickActionSettings> {
+    const result = await chrome.storage.local.get(QUICK_ACTION_STORAGE_KEYS);
 
-    await chrome.action.setPopup({
-      popup: action === 'open-widget' ? 'index.html' : '',
-    });
+    return parseQuickActionSettings(result);
   }
 
-  async loadHotkeyMetricId(): Promise<string> {
-    const result = await chrome.storage.local.get(HOTKEY_METRIC_KEY);
-    const metricId: unknown = result[HOTKEY_METRIC_KEY];
-
-    return typeof metricId === 'string'
-      ? metricId
-      : 'applications';
-  }
-
-  async saveHotkeyMetricId(metricId: string): Promise<void> {
-    await chrome.storage.local.set({
-      [HOTKEY_METRIC_KEY]: metricId,
-    });
-  }
-
-  async loadBadgeMetricId(): Promise<string> {
-    const result = await chrome.storage.local.get(BADGE_METRIC_KEY);
-    const metricId: unknown = result[BADGE_METRIC_KEY];
-
-    return typeof metricId === 'string'
-      ? metricId
-      : 'applications';
-  }
-
-  async saveBadgeMetricId(metricId: string): Promise<void> {
-    await chrome.storage.local.set({
-      [BADGE_METRIC_KEY]: metricId,
-    });
-
-    if (metricId === 'none') {
-      await chrome.action.setBadgeText({ text: '' });
-    }
-  }
-
-  async loadBadgePeriod(): Promise<BadgePeriod> {
-    const result = await chrome.storage.local.get(BADGE_PERIOD_KEY);
-    const period: unknown = result[BADGE_PERIOD_KEY];
-
-    return isBadgePeriod(period) ? period : 'today';
-  }
-
-  async saveBadgePeriod(period: BadgePeriod): Promise<void> {
-    await chrome.storage.local.set({
-      [BADGE_PERIOD_KEY]: period,
-    });
+  async saveQuickAction<K extends keyof QuickActionSettings>(
+    key: K,
+    value: QuickActionSettings[K],
+  ): Promise<void> {
+    await chrome.storage.local.set({ [QUICK_ACTION_KEY[key]]: value });
   }
 }

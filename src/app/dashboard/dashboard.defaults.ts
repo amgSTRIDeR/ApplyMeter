@@ -1,9 +1,10 @@
-import {
-  Conversion,
-  DashboardConfig,
-  Metric,
-  PersistedAppState,
-} from './dashboard.models';
+import { Conversion, DashboardConfig, Metric, PersistedAppState } from './dashboard.models';
+
+export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+export const METRIC_NAME_MAX_LENGTH = 40;
+export const MARKER_DESCRIPTION_MAX_LENGTH = 120;
+export const DEFAULT_METRIC_COLOR = '#7657e8';
+export const DEFAULT_METRIC_ICON = 'send';
 
 export const CURRENT_SCHEMA_VERSION = 1;
 export const DEFAULT_CHART_MARKER_COLOR = '#d49b28';
@@ -53,20 +54,9 @@ export const DEFAULT_CONVERSIONS: Conversion[] = [
 ];
 
 export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
-  metricOrder: [
-    'applications',
-    'interviews',
-    'offers',
-    'rejections',
-  ],
-  chartMetricIds: [
-    'applications',
-    'interviews',
-  ],
-  conversionOrder: [
-    'applications-to-interviews',
-    'interviews-to-offers',
-  ],
+  metricOrder: ['applications', 'interviews', 'offers', 'rejections'],
+  chartMetricIds: ['applications', 'interviews'],
+  conversionOrder: ['applications-to-interviews', 'interviews-to-offers'],
   period: 'all',
   metricsPeriod: 'all',
 };

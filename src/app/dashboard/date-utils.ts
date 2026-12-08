@@ -1,5 +1,13 @@
-import type { DashboardPeriod } from './dashboard.models';
+import type { BadgePeriod } from './dashboard.models';
 
+const PERIOD_DAYS: Partial<Record<BadgePeriod, number>> = {
+  today: 1,
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
+
+/** Parses a `YYYY-MM-DD` string as local midnight; returns null if invalid. */
 export function parseLocalDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null;
@@ -10,27 +18,17 @@ export function parseLocalDate(value: string): Date | null {
   date.setFullYear(year, month - 1, day);
   date.setHours(0, 0, 0, 0);
 
-  if (
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day
-  ) {
-    return date;
-  }
-
-  return null;
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
 }
 
-export function getPeriodStartDate(
-  period: DashboardPeriod,
-  referenceDate = new Date(),
-): Date | null {
-  const dayCount: Partial<Record<DashboardPeriod, number>> = {
-    '7d': 7,
-    '30d': 30,
-    '90d': 90,
-  };
-  const days = dayCount[period];
+/**
+ * Returns local midnight of the first day included in the period
+ * (the reference day counts as day one), or null for "all time".
+ */
+export function getPeriodStartDate(period: BadgePeriod, referenceDate = new Date()): Date | null {
+  const days = PERIOD_DAYS[period];
 
   if (!days) {
     return null;
