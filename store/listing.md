@@ -41,10 +41,23 @@ MAKE IT YOURS
 • Drag to reorder; delete with undo, restore later with full history
 • Light and dark themes
 
+NOT JUST FOR JOB HUNTING
+Metrics are fully customizable, so ApplyMeter works for anything you want to
+count and improve:
+• Sales: calls → meetings → deals
+• Freelancing: proposals sent → replies → contracts
+• Content: posts published → new followers
+• Learning and habits: lessons, workouts, pages read
+Conversions show how one step turns into the next for any pair of metrics.
+
 PRIVATE BY DESIGN
 • All data stays in your browser — no account, no servers, no tracking
 • No access to the pages you visit
 • Export and import a JSON backup at any time
+
+FREE, NO ADS
+ApplyMeter is free and has no ads. If it helps you, you can support its
+development: https://amgstrider.github.io/support/
 ```
 
 ## Graphics
@@ -61,8 +74,8 @@ Regenerate with `npm run build && node scripts/store-assets.mjs`.
 ## Privacy practices tab
 
 **Single purpose:**
-Count job search activities (applications, interviews, offers and custom
-metrics) and show statistics about them.
+Count user-defined activities — job applications, interviews and offers by
+default, or any custom metric — and show statistics about them.
 
 **Permission justifications:**
 
@@ -77,6 +90,8 @@ metrics) and show statistics about them.
 with the extension.
 
 **Data usage:** The extension does not collect or transmit any user data.
+(The "Support development" link only opens a web page in a new tab; nothing
+is sent by the extension.)
 Leave every data type unchecked, and certify:
 
 - I do not sell or transfer user data to third parties.
