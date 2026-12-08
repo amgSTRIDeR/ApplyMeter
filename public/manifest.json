@@ -4,11 +4,16 @@
   "version": "0.1.0",
   "description": "Track job applications, interviews, offers and conversion metrics.",
   "icons": {
-    "16": "applymeter-icon.png",
-    "48": "applymeter-icon.png",
-    "128": "applymeter-icon.png"
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   },
-  "permissions": ["storage", "alarms", "contextMenus"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "contextMenus"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -23,7 +28,11 @@
   },
   "action": {
     "default_title": "ApplyMeter",
-    "default_icon": "applymeter-icon.png",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    },
     "default_popup": "index.html"
   }
 }

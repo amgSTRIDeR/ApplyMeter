@@ -6,20 +6,18 @@ Track applications, interviews, offers, and rejections in one place — with sim
 
 ## Features
 
-* Track applications
-* Track interviews
-* Track offers
-* Track rejections
-* Increment or decrement counters instantly
-* Increment metrics from the dashboard, one keyboard shortcut, or context menu
-* Display a selected metric's total for a chosen period on the extension icon
-* See daily activity charts for 7, 30, 90 days, or all time
-* Filter metric cards independently of the activity chart
-* Add, edit, and delete colored chart markers with descriptions shown on hover
-* View simple conversion statistics
-* Data is stored locally in your browser
-* No account required
-* No backend required
+* Track applications, interviews, offers, rejections — or any custom metric
+* Add one with a click, the digit keys `1`–`9`, a global keyboard shortcut,
+  the toolbar icon or the right-click menu
+* Sparkline of the last 14 days on every metric card
+* Activity chart for 7, 30, 90 days or all time, with toggleable lines
+* Notes on the chart (e.g. "Updated CV") to see what made a difference
+* Conversion rates between steps, with a forecast of how many more are needed
+* Counter on the extension icon for a chosen metric and period
+* Undo for deletions; deleted metrics keep their history and can be restored
+* Light and dark themes
+* Backup to and restore from a JSON file
+* Local-first: no account, no backend, no tracking
 
 ## Privacy
 
@@ -37,7 +35,8 @@ to increment any active metric from the context menu.
 
 ## Tech Stack
 
-* Angular
+* Angular (standalone components, signals, zoneless) with a small custom UI kit
+  (`src/app/ui`) and its own icon set — no component library
 * TypeScript
 * Chrome Extensions Manifest V3
 * `chrome.storage.local`

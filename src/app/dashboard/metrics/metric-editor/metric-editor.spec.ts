@@ -1,26 +1,40 @@
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { DIALOG_DATA, DialogRef } from '../../../ui/dialog/dialog';
 import { MetricEditor } from './metric-editor';
 
 describe('MetricEditor', () => {
-  let component: MetricEditor;
-  let fixture: ComponentFixture<MetricEditor>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  function setup(close = vi.fn()) {
+    TestBed.configureTestingModule({
       imports: [MetricEditor],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: null },
-        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: DIALOG_DATA, useValue: { metric: null } },
+        { provide: DialogRef, useValue: { close } },
       ],
-    }).compileComponents();
+    });
 
-    fixture = TestBed.createComponent(MetricEditor);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
+    return TestBed.createComponent(MetricEditor).componentInstance;
+  }
+
+  it('requires a name', () => {
+    const close = vi.fn();
+    const editor = setup(close);
+
+    editor.name.set('   ');
+    editor.save();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(editor.showError()).toBe(true);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('returns trimmed data', () => {
+    const close = vi.fn();
+    const editor = setup(close);
+
+    editor.name.set('  Calls ');
+    editor.icon.set('phone');
+    editor.save();
+
+    expect(close).toHaveBeenCalledWith({ name: 'Calls', icon: 'phone', color: '#7657e8' });
   });
 });

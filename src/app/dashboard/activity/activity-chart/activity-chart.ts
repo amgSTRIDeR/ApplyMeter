@@ -1,16 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  OnDestroy,
+  computed,
   effect,
+  ElementRef,
   inject,
+  OnDestroy,
   viewChild,
 } from '@angular/core';
-
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
-
 import {
   CategoryScale,
   Chart,
@@ -24,12 +21,16 @@ import {
 } from 'chart.js';
 
 import { normalizeChartSeries, type ChartSeries } from '../../dashboard.aggregations';
-import { DEFAULT_CHART_MARKER_COLOR } from '../../dashboard.defaults';
-import { isDashboardPeriod } from '../../dashboard.models';
-import { DashboardStore } from '../../dashboard.store';
 import type { ChartMarker, MetricId } from '../../dashboard.models';
-
-import { ChartSettings, type ChartSettingsData } from '../chart-settings/chart-settings';
+import { DashboardStore } from '../../dashboard.store';
+import { parseLocalDate } from '../../date-utils';
+import { PERIOD_OPTIONS } from '../../period-options';
+import { Button } from '../../../ui/button/button';
+import { Dialog } from '../../../ui/dialog/dialog';
+import { Icon } from '../../../ui/icon/icon';
+import { Segmented } from '../../../ui/segmented/segmented';
+import { Theme } from '../../../ui/theme/theme';
+import { Toasts } from '../../../ui/toast/toast';
 import {
   ChartMarkerEditor,
   type ChartMarkerEditorData,
@@ -39,62 +40,84 @@ import {
 // Register only what the line chart uses (keeps the bundle small).
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip);
 
-const chartMarkerLines: Plugin<'line'> = {
-  id: 'chartMarkerLines',
-  beforeDatasetsDraw(chart) {
-    const markerDatasets = chart.data.datasets.filter((dataset) => dataset.yAxisID === 'yMarkers');
-    const xScale = chart.scales['x'];
-    const { top, bottom } = chart.chartArea;
-    const positions = new Map<number, string>();
-    const { ctx } = chart;
+const MARKER_AXIS = 'yMarkers';
 
-    for (const dataset of markerDatasets) {
-      dataset.data.forEach((value, index) => {
-        if (value !== null) {
-          positions.set(
-            xScale.getPixelForValue(index),
-            typeof dataset.borderColor === 'string'
-              ? dataset.borderColor
-              : DEFAULT_CHART_MARKER_COLOR,
-          );
-        }
-      });
-    }
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const longDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+function formatDate(value: string, format: Intl.DateTimeFormat): string {
+  const date = parseLocalDate(value);
+  return date ? format.format(date) : value;
+}
+
+/** Draws a dashed vertical line through every chart note. */
+const markerLines: Plugin<'line'> = {
+  id: 'markerLines',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea } = chart;
+    const xScale = chart.scales['x'];
 
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash([3, 4]);
 
-    for (const [x, color] of positions) {
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, bottom);
-      ctx.stroke();
+    for (const dataset of chart.data.datasets) {
+      if (dataset.yAxisID !== MARKER_AXIS) {
+        continue;
+      }
+
+      dataset.data.forEach((value, index) => {
+        if (value !== null) {
+          const x = xScale.getPixelForValue(index);
+          ctx.strokeStyle = String(dataset.borderColor);
+          ctx.beginPath();
+          ctx.moveTo(x, chartArea.top);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.stroke();
+        }
+      });
     }
 
     ctx.restore();
   },
 };
 
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 @Component({
   selector: 'app-activity-chart',
-  imports: [MatButtonModule],
+  imports: [Button, Icon, Segmented],
   templateUrl: './activity-chart.html',
   styleUrl: './activity-chart.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActivityChart implements OnDestroy {
   readonly store = inject(DashboardStore);
+  private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(Toasts);
+  private readonly theme = inject(Theme);
 
-  private readonly dialog = inject(MatDialog);
+  readonly periodOptions = PERIOD_OPTIONS;
+  readonly formatShort = (value: string) => formatDate(value, shortDate);
 
-  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
-
+  private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private chart?: Chart<'line', (number | null)[], string>;
 
   /** Raw (non-normalized) series of the latest render, read by tooltips. */
   private series: ChartSeries[] = [];
+
+  readonly selectedIds = computed(() => new Set(this.store.chartMetricIds()));
+
+  readonly isEmpty = computed(() =>
+    this.store.chartData().series.every((series) => series.values.every((value) => !value)),
+  );
 
   constructor() {
     effect(() => {
@@ -102,185 +125,187 @@ export class ActivityChart implements OnDestroy {
       const { labels, series } = this.store.chartData();
       const markers = this.store.chartMarkers();
 
-      if (!canvas) {
-        return;
-      }
+      this.theme.scheme(); // re-read colours when the theme changes
 
-      this.series = series;
-
-      const datasets = series.map((metric) => ({
-        label: metric.name,
-        data: normalizeChartSeries(metric.values),
-        borderColor: metric.color,
-        backgroundColor: metric.color,
-        borderWidth: 2,
-        tension: 0.3,
-        pointRadius: 2,
-        pointHoverRadius: 5,
-        fill: false,
-      }));
-
-      const markersOnDates = new Map<string, number>();
-      const markerDatasets = markers.map((marker) => {
-        const sameDateCount = markersOnDates.get(marker.date) ?? 0;
-        markersOnDates.set(marker.date, sameDateCount + 1);
-
-        return {
-          label: marker.description,
-          data: labels.map((date) =>
-            date === marker.date ? Math.max(0.1, 0.9 - sameDateCount * 0.08) : null,
-          ),
-          yAxisID: 'yMarkers',
-          borderColor: marker.color,
-          backgroundColor: marker.color,
-          showLine: false,
-          pointStyle: 'rectRot' as const,
-          pointRadius: 5,
-          pointHoverRadius: 7,
-        };
-      });
-      const allDatasets: ChartDataset<'line', (number | null)[]>[] = [
-        ...datasets,
-        ...markerDatasets,
-      ];
-
-      if (!this.chart) {
-        this.chart = new Chart<'line', (number | null)[], string>(canvas, {
-          type: 'line',
-          data: {
-            labels,
-            datasets: allDatasets,
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            interaction: {
-              mode: 'index',
-              intersect: false,
-            },
-            plugins: {
-              legend: {
-                display: false,
-              },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    if (context.dataset.yAxisID === 'yMarkers') {
-                      return context.dataset.label ?? '';
-                    }
-
-                    const originalValue =
-                      this.series[context.datasetIndex]?.values[context.dataIndex] ?? 0;
-
-                    return `${context.dataset.label}: ${originalValue} (${context.formattedValue}%)`;
-                  },
-                },
-              },
-            },
-            scales: {
-              x: {
-                grid: {
-                  display: false,
-                },
-                ticks: {
-                  autoSkip: true,
-                  maxTicksLimit: 6,
-                },
-              },
-              y: {
-                beginAtZero: true,
-                ticks: {
-                  precision: 0,
-                  callback: (value) => `${value}%`,
-                },
-              },
-              yMarkers: {
-                type: 'linear',
-                axis: 'y',
-                display: false,
-                min: 0,
-                max: 1,
-                grid: {
-                  drawOnChartArea: false,
-                },
-              },
-            },
-          },
-          plugins: [chartMarkerLines],
-        });
-      } else {
-        this.chart.data.labels = labels;
-        this.chart.data.datasets = allDatasets;
-        this.chart.update('none');
+      if (canvas) {
+        this.series = series;
+        this.render(canvas, labels, series, markers);
       }
     });
   }
 
-  openSettings(): void {
-    const dialogRef = this.dialog.open<ChartSettings, ChartSettingsData, MetricId[]>(
-      ChartSettings,
-      {
-        width: '360px',
-        data: {
-          metrics: this.store.metrics(),
-          selectedIds: this.store.chartMetricIds(),
+  private render(
+    canvas: HTMLCanvasElement,
+    labels: string[],
+    series: ChartSeries[],
+    markers: ChartMarker[],
+  ): void {
+    const grid = cssVar('--chart-grid');
+    const muted = cssVar('--text-3');
+
+    const lines: ChartDataset<'line', (number | null)[]>[] = series.map((metric) => ({
+      label: metric.name,
+      data: normalizeChartSeries(metric.values),
+      borderColor: metric.color,
+      backgroundColor: metric.color,
+      borderWidth: 2,
+      tension: 0.3,
+      cubicInterpolationMode: 'monotone',
+      pointRadius: labels.length > 45 ? 0 : 2,
+      pointHoverRadius: 4,
+      pointBorderWidth: 0,
+    }));
+
+    const sameDay = new Map<string, number>();
+    const notes: ChartDataset<'line', (number | null)[]>[] = markers.map((marker) => {
+      const stack = sameDay.get(marker.date) ?? 0;
+      sameDay.set(marker.date, stack + 1);
+
+      return {
+        label: marker.description,
+        data: labels.map((date) =>
+          date === marker.date ? Math.max(0.1, 0.94 - stack * 0.09) : null,
+        ),
+        yAxisID: MARKER_AXIS,
+        borderColor: marker.color,
+        backgroundColor: marker.color,
+        showLine: false,
+        pointStyle: 'rectRot',
+        pointRadius: 5,
+        pointHoverRadius: 7,
+      };
+    });
+
+    const datasets = [...lines, ...notes];
+
+    if (this.chart) {
+      const { options } = this.chart;
+      this.chart.data.labels = labels;
+      this.chart.data.datasets = datasets;
+      options.scales!['x']!.ticks!.color = muted;
+      options.scales!['y']!.ticks!.color = muted;
+      options.scales!['y']!.grid!.color = grid;
+      Object.assign(options.plugins!.tooltip!, this.tooltipColors());
+      this.chart.update('none');
+      return;
+    }
+
+    this.chart = new Chart<'line', (number | null)[], string>(canvas, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        layout: { padding: { top: 4 } },
+        plugins: {
+          tooltip: {
+            ...this.tooltipColors(),
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 8,
+            boxPadding: 4,
+            usePointStyle: true,
+            titleFont: { weight: 'bold', size: 12 },
+            bodyFont: { size: 12 },
+            callbacks: {
+              title: (items) => (items[0] ? formatDate(String(items[0].label), longDate) : ''),
+              label: (context) => {
+                if (context.dataset.yAxisID === MARKER_AXIS) {
+                  return ` ${context.dataset.label ?? ''}`;
+                }
+
+                const raw = this.series[context.datasetIndex]?.values[context.dataIndex] ?? 0;
+                return ` ${context.dataset.label}: ${raw > 0 ? '+' : ''}${raw}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: {
+              color: muted,
+              font: { size: 11 },
+              autoSkip: true,
+              maxTicksLimit: 7,
+              maxRotation: 0,
+              callback: (_, index) => formatDate(labels[index] ?? '', shortDate),
+            },
+          },
+          y: {
+            beginAtZero: true,
+            suggestedMax: 100,
+            border: { display: false },
+            grid: { color: grid },
+            ticks: {
+              color: muted,
+              font: { size: 11 },
+              maxTicksLimit: 5,
+              callback: (value) => `${value}%`,
+            },
+          },
+          [MARKER_AXIS]: { type: 'linear', display: false, min: 0, max: 1 },
         },
       },
-    );
-
-    dialogRef.afterClosed().subscribe((selectedIds) => {
-      if (selectedIds) {
-        this.store.setChartMetrics(selectedIds);
-      }
+      plugins: [markerLines],
     });
   }
 
-  addMarker(): void {
-    this.openMarkerEditor(null);
+  private tooltipColors() {
+    return {
+      backgroundColor: cssVar('--surface'),
+      borderColor: cssVar('--border-strong'),
+      titleColor: cssVar('--text'),
+      bodyColor: cssVar('--text-2'),
+    };
   }
 
-  editMarker(marker: ChartMarker): void {
-    this.openMarkerEditor(marker);
-  }
+  toggleMetric(metricId: MetricId): void {
+    const selected = new Set(this.selectedIds());
 
-  changePeriod(event: Event): void {
-    const target = event.target;
-
-    if (target instanceof HTMLSelectElement && isDashboardPeriod(target.value)) {
-      this.store.setChartPeriod(target.value);
+    if (selected.has(metricId)) {
+      selected.delete(metricId);
+    } else {
+      selected.add(metricId);
     }
+
+    // Keep the dashboard order so colours/legend stay stable.
+    this.store.setChartMetrics(
+      this.store
+        .metrics()
+        .map((metric) => metric.id)
+        .filter((id) => selected.has(id)),
+    );
   }
 
-  private openMarkerEditor(marker: ChartMarker | null): void {
-    const dialogRef = this.dialog.open<
+  async openMarkerEditor(marker: ChartMarker | null = null): Promise<void> {
+    const result = await this.dialog.open<
       ChartMarkerEditor,
       ChartMarkerEditorData,
       ChartMarkerEditorResult
     >(ChartMarkerEditor, {
-      width: '400px',
       data: { marker },
-    });
+    }).closed;
 
-    dialogRef.afterClosed().subscribe((result) => {
-      if (!result) {
-        return;
-      }
+    if (!result) {
+      return;
+    }
 
-      if (result.action === 'delete') {
-        if (marker) {
-          this.store.deleteChartMarker(marker.id);
-        }
-
-        return;
-      }
-
+    if (result.action === 'delete' && marker) {
+      this.store.deleteChartMarker(marker.id);
+      this.toasts.show('Note deleted', {
+        action: { label: 'Undo', run: () => this.store.restoreChartMarker(marker) },
+      });
+    } else if (result.action === 'save') {
       if (marker) {
         this.store.updateChartMarker(marker.id, result.marker);
       } else {
         this.store.addChartMarker(result.marker);
       }
-    });
+    }
   }
 
   ngOnDestroy(): void {

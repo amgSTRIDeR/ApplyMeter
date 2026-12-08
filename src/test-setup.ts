@@ -53,6 +53,14 @@ export const chromeMock = {
 
 (globalThis as unknown as { chrome: unknown }).chrome = chromeMock;
 
+// jsdom lacks matchMedia, used by the theme service.
+globalThis.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+})) as unknown as typeof matchMedia;
+
 beforeEach(() => {
   data.clear();
   listeners.clear();

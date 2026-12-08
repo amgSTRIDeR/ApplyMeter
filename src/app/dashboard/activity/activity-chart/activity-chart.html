@@ -1,98 +1,70 @@
-<section class="activity-chart">
-  <header class="activity-chart__header">
-    <h2>Activity</h2>
+<section class="chart panel">
+  <header class="chart__header">
+    <div>
+      <h2 class="panel__title">Activity</h2>
+      <p class="chart__subtitle" title="Each line is scaled to its own busiest day">
+        Daily changes · relative scale
+      </p>
+    </div>
 
-    <div class="activity-chart__actions">
-      <label class="activity-chart__period">
-        <span class="activity-chart__visually-hidden">
-          Chart period
-        </span>
-        <select
-          [value]="store.chartPeriod()"
-          aria-label="Chart period"
-          (change)="changePeriod($event)"
-        >
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-          <option value="90d">Last 90 days</option>
-          <option value="all">All time</option>
-        </select>
-      </label>
-
+    <div class="chart__actions">
+      <app-segmented
+        label="Chart period"
+        [options]="periodOptions"
+        [value]="store.chartPeriod()"
+        (valueChange)="store.setChartPeriod($event)"
+      />
       <button
-        mat-button
+        appButton="secondary"
+        size="sm"
         type="button"
-        aria-label="Add chart marker"
-        title="Add chart marker"
-        (click)="addMarker()"
+        title="Add a note to the chart"
+        (click)="openMarkerEditor()"
       >
-        Add note
-      </button>
-
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Configure chart lines"
-        title="Configure chart lines"
-        (click)="openSettings()"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path d="M4 7h16" />
-          <circle cx="9" cy="7" r="2" />
-          <path d="M4 17h16" />
-          <circle cx="15" cy="17" r="2" />
-        </svg>
+        <app-icon name="flag" />
+        Note
       </button>
     </div>
   </header>
 
-  <p class="activity-chart__description">
-    Daily net changes · Relative scale
-  </p>
+  <div class="chart__plot">
+    <canvas #canvas role="img" aria-label="Daily activity chart"></canvas>
 
-  <div class="activity-chart__plot">
-    <canvas
-      #chartCanvas
-      role="img"
-      aria-label="Daily metric activity chart"
-    ></canvas>
-
-    @if (store.chartMetricIds().length === 0) {
-      <div class="activity-chart__empty">
-        Select metrics to display chart lines.
-      </div>
+    @if (store.metrics().length === 0) {
+      <p class="chart__overlay">Add a metric to see its activity here.</p>
+    } @else if (selectedIds().size === 0) {
+      <p class="chart__overlay">Select metrics below to draw their lines.</p>
+    } @else if (isEmpty() && store.chartMarkers().length === 0) {
+      <p class="chart__overlay chart__overlay--soft">No activity in this period yet.</p>
     }
   </div>
 
-  <div class="activity-chart__legend">
-    @for (metric of store.chartData().series; track metric.id) {
-      <div class="activity-chart__legend-item">
-        <span
-          class="activity-chart__legend-color"
-          [style.backgroundColor]="metric.color"
-        ></span>
-
-        <span>{{ metric.name }}</span>
-      </div>
+  <div class="chart__legend scroll-thin" aria-label="Chart lines and notes">
+    @for (metric of store.metrics(); track metric.id) {
+      <button
+        type="button"
+        class="chip"
+        [style.--chip]="metric.color"
+        [attr.aria-pressed]="selectedIds().has(metric.id)"
+        [title]="(selectedIds().has(metric.id) ? 'Hide ' : 'Show ') + metric.name"
+        (click)="toggleMetric(metric.id)"
+      >
+        <span class="chip__dot"></span>
+        {{ metric.name }}
+      </button>
     }
 
     @for (marker of store.chartMarkers(); track marker.id) {
       <button
-        class="activity-chart__legend-item activity-chart__legend-marker"
         type="button"
-        [attr.aria-label]="'Edit chart marker: ' + marker.description"
-        title="Edit chart marker"
-        (click)="editMarker(marker)"
+        class="chip chip--note"
+        [style.--chip]="marker.color"
+        [title]="'Edit note: ' + marker.description"
+        (click)="openMarkerEditor(marker)"
       >
-        <span
-          class="activity-chart__legend-color"
-          [style.backgroundColor]="marker.color"
-        ></span>
-
-        <span>{{ marker.date }} · {{ marker.description }}</span>
+        <app-icon name="flag" [size]="13" />
+        <span class="chip__date">{{ formatShort(marker.date) }}</span>
+        <span class="chip__text">{{ marker.description }}</span>
       </button>
     }
   </div>

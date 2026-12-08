@@ -1,163 +1,242 @@
-<section class="settings-page">
-  <header class="settings-page__header">
-    <a mat-button routerLink="/"> ← Back </a>
+<div class="settings">
+  <h1 class="settings__title">Settings</h1>
 
-    <h2>Settings</h2>
-  </header>
+  <!-- Quick actions -->
+  <section class="section panel">
+    <header class="section__header">
+      <span class="section__icon"><app-icon name="bolt" /></span>
+      <div>
+        <h2 class="panel__title">Quick actions</h2>
+        <p class="muted">Count progress without opening the dashboard.</p>
+      </div>
+    </header>
 
-  <section class="settings-page__section">
-    <h3>Quick actions</h3>
-
-    <p class="settings-page__description">
-      Choose how the extension icon behaves and which metric quick actions increase.
-    </p>
-
-    <label class="settings-page__label" for="toolbar-action"> Clicking the extension icon </label>
-
-    <select
-      id="toolbar-action"
-      [value]="quickActions()?.toolbarAction ?? 'open-widget'"
-      [disabled]="quickActionsDisabled()"
-      (change)="updateToolbarAction($any($event.target).value)"
-    >
-      <option value="open-widget">Open the dashboard widget</option>
-      <option value="increment-metric">Increase the selected metric</option>
-    </select>
-
-    <label class="settings-page__label" for="hotkey-metric">
-      Metric for keyboard shortcuts and quick increment
-    </label>
-
-    <select
-      id="hotkey-metric"
-      [value]="hotkeyMetricId()"
-      [disabled]="quickActionsDisabled() || store.metrics().length === 0"
-      (change)="updateHotkeyMetric($any($event.target).value)"
-    >
-      @for (metric of store.metrics(); track metric.id) {
-        <option [value]="metric.id" [selected]="metric.id === hotkeyMetricId()">
-          {{ metric.name }}
+    <div class="row">
+      <label class="row__text" for="toolbar-action">
+        <span class="row__label">Clicking the toolbar icon</span>
+        <span class="row__hint">Opens the dashboard or adds one to the quick metric.</span>
+      </label>
+      <select
+        id="toolbar-action"
+        class="select select--sm"
+        [disabled]="quickActionsDisabled()"
+        (change)="updateToolbarAction($any($event.target).value)"
+      >
+        <option
+          value="open-widget"
+          [selected]="quickActions()?.toolbarAction !== 'increment-metric'"
+        >
+          Open dashboard
         </option>
-      }
-    </select>
-
-    <p class="settings-page__description">
-      The single keyboard shortcut increases this metric. Assign its key combination in Chrome.
-    </p>
-
-    <div class="settings-page__shortcut-row">
-      <span>Current shortcut</span>
-      <kbd>{{ shortcut() ?? 'Loading...' }}</kbd>
+        <option
+          value="increment-metric"
+          [selected]="quickActions()?.toolbarAction === 'increment-metric'"
+        >
+          Add one to quick metric
+        </option>
+      </select>
     </div>
 
+    <div class="row">
+      <label class="row__text" for="hotkey-metric">
+        <span class="row__label">Quick metric</span>
+        <span class="row__hint">Used by the keyboard shortcut and the toolbar click.</span>
+      </label>
+      <select
+        id="hotkey-metric"
+        class="select select--sm"
+        [disabled]="quickActionsDisabled() || store.metrics().length === 0"
+        (change)="updateHotkeyMetric($any($event.target).value)"
+      >
+        @for (metric of store.metrics(); track metric.id) {
+          <option [value]="metric.id" [selected]="metric.id === hotkeyMetricId()">
+            {{ metric.name }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <div class="row">
+      <div class="row__text">
+        <span class="row__label">Keyboard shortcut</span>
+        <span class="row__hint">Works on any page. Chrome manages the key combination.</span>
+      </div>
+      <div class="row__control">
+        @if (shortcutKeys().length) {
+          <span class="keys" aria-label="Current shortcut {{ shortcut() }}">
+            @for (key of shortcutKeys(); track $index) {
+              <kbd>{{ key }}</kbd>
+            }
+          </span>
+        } @else {
+          <span class="muted">{{ shortcut() ?? '…' }}</span>
+        }
+        <button appButton="secondary" size="sm" type="button" (click)="openShortcutSettings()">
+          Change
+        </button>
+      </div>
+    </div>
     @if (shortcutError()) {
-      <p class="settings-page__error" role="alert">
-        {{ shortcutError() }}
-      </p>
+      <p class="alert alert--danger" role="alert">{{ shortcutError() }}</p>
     }
 
-    <button mat-button type="button" (click)="openShortcutSettings()">
-      Assign or change key combinations in Chrome
-    </button>
-
-    <p class="settings-page__description">
-      Right-click a page or the extension icon to increase any active metric.
+    <p class="section__tip">
+      <app-icon name="info" [size]="15" />
+      <span>
+        Right-click any page to add to any metric. On the dashboard, press
+        <kbd>1</kbd>–<kbd>9</kbd> to add to a metric by its position.
+      </span>
     </p>
+  </section>
 
-    <h3 class="settings-page__subheading">Extension icon counter</h3>
+  <!-- Badge -->
+  <section class="section panel">
+    <header class="section__header">
+      <span class="section__icon"><app-icon name="target" /></span>
+      <div>
+        <h2 class="panel__title">Toolbar counter</h2>
+        <p class="muted">A small number on the extension icon.</p>
+      </div>
+    </header>
 
-    <label class="settings-page__label" for="badge-metric"> Metric shown on the icon </label>
+    <div class="row">
+      <label class="row__text" for="badge-metric">
+        <span class="row__label">Metric</span>
+      </label>
+      <select
+        id="badge-metric"
+        class="select select--sm"
+        [disabled]="quickActionsDisabled()"
+        (change)="updateBadgeMetric($any($event.target).value)"
+      >
+        <option [value]="badgeHidden" [selected]="badgeMetricId() === badgeHidden">Hidden</option>
+        @for (metric of store.metrics(); track metric.id) {
+          <option [value]="metric.id" [selected]="metric.id === badgeMetricId()">
+            {{ metric.name }}
+          </option>
+        }
+      </select>
+    </div>
 
-    <select
-      id="badge-metric"
-      [value]="badgeMetricId()"
-      [disabled]="quickActionsDisabled()"
-      (change)="updateBadgeMetric($any($event.target).value)"
-    >
-      <option [value]="badgeHidden">Don't show counter</option>
-      @for (metric of store.metrics(); track metric.id) {
-        <option [value]="metric.id" [selected]="metric.id === badgeMetricId()">
-          {{ metric.name }}
-        </option>
-      }
-    </select>
-
-    <label class="settings-page__label" for="badge-period"> Period shown on the icon </label>
-
-    <select
-      id="badge-period"
-      [value]="quickActions()?.badgePeriod ?? 'today'"
-      [disabled]="quickActionsDisabled()"
-      (change)="updateBadgePeriod($any($event.target).value)"
-    >
-      @for (period of badgePeriods; track period) {
-        <option [value]="period" [selected]="period === (quickActions()?.badgePeriod ?? 'today')">
-          {{ periodLabels[period] }}
-        </option>
-      }
-    </select>
-
-    <p class="settings-page__description">
-      The icon shows the metric's net total for the selected period.
-    </p>
+    <div class="row">
+      <label class="row__text" for="badge-period">
+        <span class="row__label">Counts</span>
+      </label>
+      <select
+        id="badge-period"
+        class="select select--sm"
+        [disabled]="quickActionsDisabled() || badgeMetricId() === badgeHidden"
+        (change)="updateBadgePeriod($any($event.target).value)"
+      >
+        @for (period of badgePeriods; track period) {
+          <option [value]="period" [selected]="period === quickActions()?.badgePeriod">
+            {{ periodLabels[period] }}
+          </option>
+        }
+      </select>
+    </div>
 
     @if (quickActionsError()) {
-      <p class="settings-page__error" role="alert">
-        {{ quickActionsError() }}
-      </p>
+      <p class="alert alert--danger" role="alert">{{ quickActionsError() }}</p>
     }
   </section>
 
-  <section class="settings-page__section">
-    <h3>Backup & Restore</h3>
-
-    <p class="settings-page__description">
-      Export all your ApplyMeter data, including metrics, activity history, conversions, and
-      dashboard settings.
-    </p>
-
-    <input
-      #backupFile
-      type="file"
-      accept=".json,application/json"
-      hidden
-      (change)="onBackupFileSelected($event)"
-    />
-
-    <p class="settings-page__description">
-      Choose a backup JSON file to restore. Importing replaces all current data.
-    </p>
-
-    <div class="settings-page__actions">
-      <button
-        mat-stroked-button
-        type="button"
-        [disabled]="store.isLoading() || store.loadError() || isImporting()"
-        (click)="exportData()"
-      >
-        Export data
-      </button>
-
-      <button
-        mat-flat-button
-        type="button"
-        [disabled]="store.isLoading() || store.loadError() || isImporting()"
-        (click)="backupFile.click()"
-      >
-        {{ isImporting() ? 'Importing...' : 'Import data' }}
-      </button>
+  <!-- Appearance -->
+  <section class="section panel">
+    <div class="row row--flat">
+      <div class="row__text">
+        <span class="row__label">Appearance</span>
+        <span class="row__hint">Follow the system or pick a theme.</span>
+      </div>
+      <app-segmented
+        label="Theme"
+        [options]="themeOptions"
+        [value]="theme.preference()"
+        (valueChange)="theme.set($event)"
+      />
     </div>
-
-    @if (successMessage()) {
-      <p class="settings-page__success" role="status">
-        {{ successMessage() }}
-      </p>
-    }
-
-    @if (errorMessage()) {
-      <p class="settings-page__error" role="alert">
-        {{ errorMessage() }}
-      </p>
-    }
   </section>
-</section>
+
+  <!-- Archived metrics -->
+  @if (store.archivedMetrics().length) {
+    <section class="section panel">
+      <header class="section__header">
+        <span class="section__icon"><app-icon name="archive" /></span>
+        <div>
+          <h2 class="panel__title">Deleted metrics</h2>
+          <p class="muted">Their history is kept. Restore one to show it again.</p>
+        </div>
+      </header>
+
+      @for (metric of store.archivedMetrics(); track metric.id) {
+        <div class="row">
+          <div class="row__text row__text--inline">
+            <span class="dot" [style.background]="metric.color"></span>
+            <app-icon [name]="metric.icon" [size]="16" />
+            <span class="row__label">{{ metric.name }}</span>
+          </div>
+          <button
+            appButton="secondary"
+            size="sm"
+            type="button"
+            (click)="restoreMetric(metric.id, metric.name)"
+          >
+            <app-icon name="restore" />
+            Restore
+          </button>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- Data -->
+  <section class="section panel">
+    <header class="section__header">
+      <span class="section__icon"><app-icon name="lock" /></span>
+      <div>
+        <h2 class="panel__title">Your data</h2>
+        <p class="muted">Stored only in this browser. Nothing is sent anywhere.</p>
+      </div>
+    </header>
+
+    <div class="row">
+      <div class="row__text">
+        <span class="row__label">Backup</span>
+        <span class="row__hint">Export everything to a JSON file, or restore from one.</span>
+      </div>
+      <div class="row__control">
+        <input
+          #backupFile
+          type="file"
+          accept=".json,application/json"
+          hidden
+          (change)="onBackupFileSelected($event)"
+        />
+        <button
+          appButton="secondary"
+          size="sm"
+          type="button"
+          [disabled]="!store.isReady()"
+          (click)="exportData()"
+        >
+          <app-icon name="download" />
+          Export
+        </button>
+        <button
+          appButton="secondary"
+          size="sm"
+          type="button"
+          [disabled]="!store.isReady() || isImporting()"
+          (click)="backupFile.click()"
+        >
+          <app-icon name="upload" />
+          {{ isImporting() ? 'Importing…' : 'Import' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (version) {
+    <p class="settings__footer">ApplyMeter {{ version }}</p>
+  }
+</div>

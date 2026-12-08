@@ -1,12 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 
 import { BADGE_PERIODS, PERIOD_LABELS, isBadgePeriod } from '../../dashboard/dashboard.models';
 import { DashboardStore } from '../../dashboard/dashboard.store';
 import { getLocalDateString } from '../../dashboard/date-utils';
 import { ChromeStorage } from '../../persistence/chrome-storage';
 import { parseBackup } from '../../persistence/state-normalizer';
+import { Button } from '../../ui/button/button';
+import { confirm } from '../../ui/dialog/confirm-dialog';
+import { Dialog } from '../../ui/dialog/dialog';
+import { Icon } from '../../ui/icon/icon';
+import { Segmented, type SegmentedOption } from '../../ui/segmented/segmented';
+import { Theme, type ThemePreference } from '../../ui/theme/theme';
+import { Toasts } from '../../ui/toast/toast';
 import {
   BADGE_HIDDEN,
   HOTKEY_COMMAND,
@@ -17,7 +22,7 @@ import {
 
 @Component({
   selector: 'app-settings-page',
-  imports: [RouterLink, MatButtonModule],
+  imports: [Button, Icon, Segmented],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +30,17 @@ import {
 export class SettingsPage {
   readonly store = inject(DashboardStore);
   private readonly chromeStorage = inject(ChromeStorage);
+  private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(Toasts);
+  readonly theme = inject(Theme);
+
+  readonly themeOptions: SegmentedOption<ThemePreference>[] = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
+
+  readonly version = globalThis.chrome?.runtime?.getManifest?.().version ?? '';
 
   readonly badgeHidden = BADGE_HIDDEN;
   readonly badgePeriods = BADGE_PERIODS;
@@ -37,8 +53,12 @@ export class SettingsPage {
   readonly shortcutError = signal('');
 
   readonly isImporting = signal(false);
-  readonly successMessage = signal('');
-  readonly errorMessage = signal('');
+
+  /** Shortcut split into keys for display, e.g. ['Ctrl', 'Shift', 'Y']. */
+  readonly shortcutKeys = computed(() => {
+    const shortcut = this.shortcut();
+    return shortcut && shortcut !== 'Not assigned' ? shortcut.split('+') : [];
+  });
 
   readonly quickActionsDisabled = computed(
     () => !this.quickActions() || this.isSavingQuickActions(),
@@ -137,9 +157,6 @@ export class SettingsPage {
   }
 
   exportData(): void {
-    this.successMessage.set('');
-    this.errorMessage.set('');
-
     try {
       const blob = new Blob([JSON.stringify(this.store.exportData(), null, 2)], {
         type: 'application/json',
@@ -152,9 +169,9 @@ export class SettingsPage {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      this.successMessage.set('Backup file downloaded.');
+      this.toasts.show('Backup downloaded', { tone: 'success' });
     } catch {
-      this.errorMessage.set('Failed to export data.');
+      this.toasts.show('Could not export data', { tone: 'danger' });
     }
   }
 
@@ -169,8 +186,6 @@ export class SettingsPage {
     }
 
     this.isImporting.set(true);
-    this.errorMessage.set('');
-    this.successMessage.set('');
 
     try {
       let data: unknown;
@@ -187,12 +202,32 @@ export class SettingsPage {
         throw new Error(backup.error);
       }
 
-      await this.store.importData(backup.state);
-      this.successMessage.set('Data imported successfully.');
+      const metrics = backup.state.metrics.filter((metric) => !metric.archived).length;
+      const confirmed = await confirm(this.dialog, {
+        title: 'Replace all data?',
+        message: `“${file.name}” contains ${metrics} metrics and ${backup.state.events.length} recorded changes.`,
+        details:
+          'Everything currently in ApplyMeter will be replaced. Export a backup first if you might need it.',
+        confirmLabel: 'Replace data',
+        danger: true,
+      });
+
+      if (confirmed) {
+        await this.store.importData(backup.state);
+        this.toasts.show('Data imported', { tone: 'success' });
+      }
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Failed to import data.');
+      this.toasts.show(error instanceof Error ? error.message : 'Could not import data', {
+        tone: 'danger',
+        duration: 6000,
+      });
     } finally {
       this.isImporting.set(false);
     }
+  }
+
+  restoreMetric(metricId: string, name: string): void {
+    this.store.restoreMetric(metricId);
+    this.toasts.show(`“${name}” is back on the dashboard`, { tone: 'success' });
   }
 }

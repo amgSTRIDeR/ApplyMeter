@@ -1,42 +1,53 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 
-import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
-import { MatMenuModule } from '@angular/material/menu';
-
-import { DASHBOARD_PERIODS, PERIOD_LABELS } from '../../dashboard/dashboard.models';
-
+import { PERIOD_OPTIONS } from '../../dashboard/period-options';
 import { DashboardStore } from '../../dashboard/dashboard.store';
 import {
   MetricEditor,
-  type MetricEditorResult,
+  type MetricEditorData,
 } from '../../dashboard/metrics/metric-editor/metric-editor';
+import type { MetricData } from '../../dashboard/dashboard.models';
+import { Button } from '../../ui/button/button';
+import { Dialog } from '../../ui/dialog/dialog';
+import { Icon } from '../../ui/icon/icon';
+import { Segmented } from '../../ui/segmented/segmented';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, MatButtonModule, MatMenuModule],
+  imports: [RouterLink, Button, Icon, Segmented],
   templateUrl: './app-header.html',
   styleUrl: './app-header.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppHeader {
   readonly store = inject(DashboardStore);
+  private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
 
-  private readonly dialog = inject(MatDialog);
+  readonly periodOptions = PERIOD_OPTIONS;
 
-  readonly periods = DASHBOARD_PERIODS;
-  readonly periodLabels = PERIOD_LABELS;
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
 
-  addMetric(): void {
-    const dialogRef = this.dialog.open<MetricEditor, null, MetricEditorResult>(MetricEditor, {
-      width: '380px',
-      data: null,
+  readonly onSettings = computed(() => this.url().startsWith('/settings'));
+
+  async addMetric(): Promise<void> {
+    const ref = this.dialog.open<MetricEditor, MetricEditorData, MetricData>(MetricEditor, {
+      data: { metric: null },
+      width: 420,
     });
+    const result = await ref.closed;
 
-    dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
-        this.store.addMetric(result);
-      }
-    });
+    if (result) {
+      this.store.addMetric(result);
+    }
   }
 }

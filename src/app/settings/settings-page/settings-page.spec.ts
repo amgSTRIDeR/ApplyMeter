@@ -1,24 +1,17 @@
-import { provideRouter } from '@angular/router';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { SettingsPage } from './settings-page';
 
 describe('SettingsPage', () => {
-  let component: SettingsPage;
-  let fixture: ComponentFixture<SettingsPage>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [SettingsPage],
-      providers: [provideRouter([])],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(SettingsPage);
-    component = fixture.componentInstance;
+  it('shows the Chrome shortcut as keys', async () => {
+    const fixture = TestBed.createComponent(SettingsPage);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     await fixture.whenStable();
-  });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    const keys = [...fixture.nativeElement.querySelectorAll('.keys kbd')].map((kbd: Element) =>
+      kbd.textContent?.trim(),
+    );
+
+    expect(keys).toEqual(['Ctrl', 'Shift', 'Y']);
   });
 });

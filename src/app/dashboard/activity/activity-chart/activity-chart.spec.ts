@@ -1,21 +1,12 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+
 import { ActivityChart } from './activity-chart';
 
 describe('ActivityChart', () => {
-  let component: ActivityChart;
-  let fixture: ComponentFixture<ActivityChart>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [ActivityChart],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(ActivityChart);
-    component = fixture.componentInstance;
+  it('should create', async () => {
+    const fixture = TestBed.createComponent(ActivityChart);
     await fixture.whenStable();
-  });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 });

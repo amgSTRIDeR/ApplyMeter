@@ -1,130 +1,128 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
-
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
-
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-
-import {
-  getLocalDateString,
-  parseLocalDate,
-} from '../../date-utils';
-import { DEFAULT_CHART_MARKER_COLOR } from '../../dashboard.defaults';
-import type {
-  ChartMarker,
-  ChartMarkerData,
-} from '../../dashboard.models';
+  DEFAULT_CHART_MARKER_COLOR,
+  MARKER_DESCRIPTION_MAX_LENGTH,
+} from '../../dashboard.defaults';
+import type { ChartMarker, ChartMarkerData } from '../../dashboard.models';
+import { getLocalDateString, parseLocalDate } from '../../date-utils';
+import { Button } from '../../../ui/button/button';
+import { ColorPicker } from '../../../ui/color-picker/color-picker';
+import { DIALOG_DATA, DialogRef } from '../../../ui/dialog/dialog';
+import { Icon } from '../../../ui/icon/icon';
 
 export type ChartMarkerEditorResult =
-  | { action: 'save'; marker: ChartMarkerData }
-  | { action: 'delete' };
+  { action: 'save'; marker: ChartMarkerData } | { action: 'delete' };
 
 export interface ChartMarkerEditorData {
   marker: ChartMarker | null;
 }
 
+const NOTE_COLORS = [
+  '#d49b28',
+  '#ea7a2e',
+  '#dc5a5a',
+  '#de4f97',
+  '#7657e8',
+  '#4f7cff',
+  '#27a36a',
+  '#66708a',
+];
+
 @Component({
   selector: 'app-chart-marker-editor',
-  imports: [
-    ReactiveFormsModule,
-    MatDialogModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
-  templateUrl: './chart-marker-editor.html',
-  styleUrl: './chart-marker-editor.scss',
+  imports: [Button, ColorPicker, Icon],
+  template: `
+    <form (submit)="$event.preventDefault(); save()">
+      <div class="dialog__header">
+        <h2>{{ marker ? 'Edit note' : 'New note' }}</h2>
+        <button
+          appButton
+          size="sm"
+          type="button"
+          [iconOnly]="true"
+          aria-label="Close"
+          (click)="ref.close()"
+        >
+          <app-icon name="x" />
+        </button>
+      </div>
+
+      <div class="dialog__body">
+        <p>Notes mark events on the activity chart — for example, when you updated your CV.</p>
+
+        <label class="field">
+          <span class="field__label">What happened</span>
+          <input
+            class="input"
+            autocomplete="off"
+            placeholder="e.g. Updated CV"
+            autofocus
+            [maxLength]="maxLength"
+            [value]="description()"
+            (input)="description.set($any($event.target).value)"
+          />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Date</span>
+          <input
+            class="input"
+            type="date"
+            [max]="today"
+            [value]="date()"
+            [attr.aria-invalid]="!dateValid()"
+            (input)="date.set($any($event.target).value)"
+          />
+          @if (!dateValid()) {
+            <span class="field__error">Pick a date that is not in the future.</span>
+          }
+        </label>
+
+        <div class="field">
+          <span class="field__label">Colour</span>
+          <app-color-picker [(value)]="color" [colors]="colors" />
+        </div>
+      </div>
+
+      <div class="dialog__footer">
+        @if (marker) {
+          <button appButton="danger-ghost" type="button" (click)="ref.close({ action: 'delete' })">
+            <app-icon name="trash" [size]="16" />
+            Delete
+          </button>
+          <span class="spacer"></span>
+        }
+        <button appButton="secondary" type="button" (click)="ref.close()">Cancel</button>
+        <button appButton="primary" type="submit" [disabled]="!canSave()">
+          {{ marker ? 'Save' : 'Add note' }}
+        </button>
+      </div>
+    </form>
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChartMarkerEditor {
-  readonly data = inject<ChartMarkerEditorData>(MAT_DIALOG_DATA);
-
-  private readonly dialogRef = inject<
-    MatDialogRef<ChartMarkerEditor, ChartMarkerEditorResult>
-  >(MatDialogRef);
+  readonly ref = inject<DialogRef<ChartMarkerEditorResult>>(DialogRef);
+  readonly marker = inject<ChartMarkerEditorData>(DIALOG_DATA).marker;
 
   readonly today = getLocalDateString(new Date());
+  readonly maxLength = MARKER_DESCRIPTION_MAX_LENGTH;
+  readonly colors = NOTE_COLORS;
 
-  readonly form = new FormGroup({
-    date: new FormControl(this.data.marker?.date ?? this.today, {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
+  readonly date = signal(this.marker?.date ?? this.today);
+  readonly description = signal(this.marker?.description ?? '');
+  readonly color = signal(this.marker?.color ?? DEFAULT_CHART_MARKER_COLOR);
 
-    description: new FormControl(
-      this.data.marker?.description ?? '',
-      {
-        nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.maxLength(120),
-        ],
-      },
-    ),
-
-    color: new FormControl(
-      this.data.marker?.color ?? DEFAULT_CHART_MARKER_COLOR,
-      {
-        nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.pattern(/^#[0-9a-fA-F]{6}$/),
-        ],
-      },
-    ),
-  });
-
-  canSave(): boolean {
-    const { date, description } = this.form.getRawValue();
-
-    return (
-      this.form.valid &&
-      parseLocalDate(date) !== null &&
-      date <= this.today &&
-      description.trim().length > 0
-    );
-  }
+  readonly dateValid = computed(() => !!parseLocalDate(this.date()) && this.date() <= this.today);
+  readonly canSave = computed(() => this.dateValid() && this.description().trim().length > 0);
 
   save(): void {
-    if (!this.canSave()) {
-      return;
+    if (this.canSave()) {
+      this.ref.close({
+        action: 'save',
+        marker: { date: this.date(), description: this.description().trim(), color: this.color() },
+      });
     }
-
-    const { date, description, color } = this.form.getRawValue();
-
-    this.dialogRef.close({
-      action: 'save',
-      marker: {
-        date,
-        description: description.trim(),
-        color,
-      },
-    });
-  }
-
-  delete(): void {
-    if (this.data.marker) {
-      this.dialogRef.close({ action: 'delete' });
-    }
-  }
-
-  cancel(): void {
-    this.dialogRef.close();
   }
 }

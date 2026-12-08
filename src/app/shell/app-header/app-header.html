@@ -1,79 +1,40 @@
-<header class="app-header">
-  <a class="app-header__brand" routerLink="/">
-    <img class="app-header__logo" src="applymeter-icon.png" alt="" aria-hidden="true" />
-
-    <span class="app-header__title"> ApplyMeter </span>
+<header class="header">
+  <a class="brand" routerLink="/" aria-label="ApplyMeter dashboard">
+    <img class="brand__logo" src="icons/icon-48.png" alt="" />
+    <span class="brand__name">ApplyMeter</span>
   </a>
 
-  <div class="app-header__actions">
-    <button
-      mat-button
-      type="button"
-      class="app-header__period"
-      [matMenuTriggerFor]="metricsPeriodMenu"
-      [disabled]="store.isLoading() || store.loadError()"
-    >
-      {{ periodLabels[store.metricsPeriod()] }}
+  <div class="header__actions">
+    @if (onSettings()) {
+      <a appButton="secondary" routerLink="/">
+        <app-icon name="arrow-left" [size]="16" />
+        Dashboard
+      </a>
+    } @else {
+      <app-segmented
+        label="Period for metric totals"
+        [options]="periodOptions"
+        [value]="store.metricsPeriod()"
+        [disabled]="!store.isReady()"
+        (valueChange)="store.setMetricsPeriod($event)"
+      />
 
-      <span class="app-header__chevron" aria-hidden="true"> ▾ </span>
-    </button>
+      <span class="header__divider" aria-hidden="true"></span>
 
-    <button
-      mat-icon-button
-      type="button"
-      aria-label="Add metric"
-      [disabled]="store.isLoading() || store.loadError()"
-      (click)="addMetric()"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
+      <button
+        appButton="primary"
+        size="sm"
+        type="button"
+        [disabled]="!store.isReady()"
+        (click)="addMetric()"
       >
-        <path d="M12 5v14" />
-        <path d="M5 12h14" />
-      </svg>
-    </button>
-
-    <a mat-icon-button routerLink="/settings" aria-label="settings" class="app-header__settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94
-             7.43 7.43 0 0 0-.05-.94l2.03-1.58
-             a.5.5 0 0 0 .12-.64l-1.92-3.32
-             a.5.5 0 0 0-.61-.22l-2.39.96
-             a7.2 7.2 0 0 0-1.62-.94L14.39 2.8
-             a.5.5 0 0 0-.5-.42h-3.78
-             a.5.5 0 0 0-.5.42l-.36 2.52
-             a7.2 7.2 0 0 0-1.62.94L5.24 5.3
-             a.5.5 0 0 0-.61.22L2.71 8.84
-             a.5.5 0 0 0 .12.64l2.03 1.58
-             a7.43 7.43 0 0 0-.05.94
-             7.43 7.43 0 0 0 .05.94l-2.03 1.58
-             a.5.5 0 0 0-.12.64l1.92 3.32
-             a.5.5 0 0 0 .61.22l2.39-.96
-             a7.2 7.2 0 0 0 1.62.94l.36 2.52
-             a.5.5 0 0 0 .5.42h3.78
-             a.5.5 0 0 0 .5-.42l.36-2.52
-             a7.2 7.2 0 0 0 1.62-.94l2.39.96
-             a.5.5 0 0 0 .61-.22l1.92-3.32
-             a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5
-             A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"
-        />
-      </svg>
-    </a>
-  </div>
-
-  <mat-menu #metricsPeriodMenu="matMenu">
-    @for (period of periods; track period) {
-      <button mat-menu-item (click)="store.setMetricsPeriod(period)">
-        {{ periodLabels[period] }}
+        <app-icon name="plus" [size]="16" />
+        Metric
       </button>
+
+      <a appButton [iconOnly]="true" routerLink="/settings" aria-label="Settings" title="Settings">
+        <app-icon name="settings" />
+      </a>
     }
-  </mat-menu>
+  </div>
 </header>

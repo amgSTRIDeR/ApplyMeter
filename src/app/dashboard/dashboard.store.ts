@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 
 import {
   buildActivityChartData,
+  buildDailySeries,
   buildConversionRows,
   buildMetricTotals,
   moveItem,
@@ -17,6 +18,7 @@ import {
   isDashboardPeriod,
   type ChartMarker,
   type ChartMarkerData,
+  type Conversion,
   type ConversionData,
   type ConversionId,
   type DashboardConfig,
@@ -27,6 +29,8 @@ import {
 } from './dashboard.models';
 import { getLocalDateString, parseLocalDate } from './date-utils';
 import { ChromeStorage } from '../persistence/chrome-storage';
+
+const SPARKLINE_DAYS = 14;
 
 /** A pure state transition; returns null when it does not apply. */
 type Mutation = (state: PersistedAppState) => PersistedAppState | null;
@@ -80,6 +84,17 @@ export class DashboardStore {
   readonly metricsPeriod = computed(() => this.config().metricsPeriod);
   readonly chartMarkers = computed(() => this.state().chartMarkers);
   readonly conversions = computed(() => this.state().conversions);
+
+  readonly archivedMetrics = computed(() =>
+    this.state().metrics.filter((metric) => metric.archived),
+  );
+
+  /** Daily net changes over the last two weeks, for card sparklines. */
+  readonly sparklines = computed(() => {
+    const { events } = this.state();
+
+    return buildDailySeries(this.activeMetrics(), events, SPARKLINE_DAYS);
+  });
 
   readonly chartData = computed(() => {
     const { metrics, events, chartMarkers, dashboardConfig } = this.state();
@@ -231,6 +246,27 @@ export class DashboardStore {
     });
   }
 
+  /** Brings an archived metric back to the end of the dashboard. */
+  restoreMetric(metricId: MetricId): void {
+    this.mutate((state) =>
+      state.metrics.some((metric) => metric.id === metricId && metric.archived)
+        ? {
+            ...state,
+            metrics: state.metrics.map((metric) =>
+              metric.id === metricId ? { ...metric, archived: false } : metric,
+            ),
+            dashboardConfig: {
+              ...state.dashboardConfig,
+              metricOrder: [
+                ...state.dashboardConfig.metricOrder.filter((id) => id !== metricId),
+                metricId,
+              ],
+            },
+          }
+        : null,
+    );
+  }
+
   reorderMetrics(previousIndex: number, currentIndex: number): void {
     const ids = moveItem(
       this.metrics().map((metric) => metric.id),
@@ -284,6 +320,27 @@ export class DashboardStore {
           }
         : null,
     );
+  }
+
+  /** Re-inserts a deleted conversion (undo). */
+  restoreConversion(conversion: Conversion, index: number): void {
+    this.mutate((state) => {
+      if (
+        state.conversions.some((item) => item.id === conversion.id) ||
+        !isValidConversion(state, conversion)
+      ) {
+        return null;
+      }
+
+      const order = [...state.dashboardConfig.conversionOrder];
+      order.splice(Math.min(index, order.length), 0, conversion.id);
+
+      return {
+        ...state,
+        conversions: [...state.conversions, conversion],
+        dashboardConfig: { ...state.dashboardConfig, conversionOrder: order },
+      };
+    });
   }
 
   deleteConversion(conversionId: ConversionId): void {
@@ -371,6 +428,15 @@ export class DashboardStore {
             ),
           }
         : null,
+    );
+  }
+
+  /** Re-inserts a deleted chart note (undo). */
+  restoreChartMarker(marker: ChartMarker): void {
+    this.mutate((state) =>
+      state.chartMarkers.some((item) => item.id === marker.id)
+        ? null
+        : { ...state, chartMarkers: [...state.chartMarkers, marker] },
     );
   }
 

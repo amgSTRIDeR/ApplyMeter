@@ -1,29 +1,35 @@
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { createDefaultAppState } from '../../dashboard.defaults';
+import { DIALOG_DATA, DialogRef } from '../../../ui/dialog/dialog';
 import { ConversionEditor } from './conversion-editor';
 
 describe('ConversionEditor', () => {
-  let component: ConversionEditor;
-  let fixture: ComponentFixture<ConversionEditor>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  it('rejects same-metric and duplicate conversions', () => {
+    const state = createDefaultAppState();
+    TestBed.configureTestingModule({
       imports: [ConversionEditor],
       providers: [
         {
-          provide: MAT_DIALOG_DATA,
-          useValue: { conversion: null, metrics: [], existingConversions: [] },
+          provide: DIALOG_DATA,
+          useValue: {
+            conversion: null,
+            metrics: state.metrics,
+            existingConversions: state.conversions,
+          },
         },
-        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
       ],
-    }).compileComponents();
+    });
+    const editor = TestBed.createComponent(ConversionEditor).componentInstance;
 
-    fixture = TestBed.createComponent(ConversionEditor);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
-  });
+    // Defaults to applications → interviews, which already exists.
+    expect(editor.error()).toBe('This conversion already exists.');
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    editor.to.set('applications');
+    expect(editor.error()).toBe('Choose two different metrics.');
+
+    editor.to.set('offers');
+    expect(editor.canSave()).toBe(true);
   });
 });

@@ -1,131 +1,114 @@
-<section class="conversion-panel">
-  <header class="conversion-panel__header">
-    <h2>Conversions</h2>
+<section class="conversions panel">
+  <header class="conversions__header">
+    <h2 class="panel__title">Conversions</h2>
+    <button
+      appButton
+      size="sm"
+      type="button"
+      [iconOnly]="true"
+      aria-label="Add conversion"
+      title="Add conversion"
+      [disabled]="store.metrics().length < 2"
+      (click)="openEditor()"
+    >
+      <app-icon name="plus" />
+    </button>
   </header>
 
-  <div
-    class="conversion-panel__list"
-    cdkDropList
-    cdkDropListOrientation="vertical"
-    (cdkDropListDropped)="onDrop($event)"
-  >
-    @for (conversion of store.conversionRows(); track conversion.id) {
-      <div
-        class="conversion-panel__item"
-        cdkDrag
-      >
-        <button
-          type="button"
-          class="conversion-panel__handle"
-          cdkDragHandle
-          [attr.aria-label]="'Drag ' + conversion.fromName + ' to ' + conversion.toName"
-          title="Drag to reorder"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="9" cy="5" r="1.5" />
-            <circle cx="15" cy="5" r="1.5" />
-            <circle cx="9" cy="12" r="1.5" />
-            <circle cx="15" cy="12" r="1.5" />
-            <circle cx="9" cy="19" r="1.5" />
-            <circle cx="15" cy="19" r="1.5" />
-          </svg>
-        </button>
-
-        <div class="conversion-panel__details">
-          <div class="conversion-panel__name">
-            {{ conversion.fromName }}
-            →
-            {{ conversion.toName }}
-          </div>
-
-          <div class="conversion-panel__fraction">
-            {{ conversion.toValue }} of {{ conversion.fromValue }}
-          </div>
-          <div class="conversion-panel__average">
-            Average:
-
-            @if (conversion.averagePerResult !== null) {
-              <strong>
-                {{ conversion.averagePerResult }}
-              </strong>
-
-              {{ conversion.fromName }} per result
-            } @else {
-              —
-            }
-          </div>
-
-          <div class="conversion-panel__forecast">
-            Until next:
-
-            @if (conversion.remainingUntilNext !== null) {
-              <strong>
-                {{ conversion.remainingUntilNext }}
-              </strong>
-
-              {{ conversion.fromName }}
-
-              <span class="conversion-panel__forecast-hint">
-      (historical avg: {{ conversion.historicalAverage }})
-    </span>
-            } @else {
-              <span>Not enough history</span>
-            }
-          </div>
-        </div>
-
-        <div class="conversion-panel__percentage">
-          {{
-            conversion.percentage === null
-              ? '—'
-              : conversion.percentage + '%'
-          }}
-        </div>
-
-        <button
-          mat-icon-button
-          type="button"
-          class="conversion-panel__menu-button"
-          [matMenuTriggerFor]="conversionMenu"
-          [attr.aria-label]="'Actions for ' + conversion.fromName + ' to ' + conversion.toName"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="5" r="1.5" />
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="12" cy="19" r="1.5" />
-          </svg>
-        </button>
-
-        <mat-menu #conversionMenu="matMenu">
+  <div class="conversions__list scroll-thin" cdkDropList (cdkDropListDropped)="onDrop($event)">
+    @for (row of store.conversionRows(); track row.id; let index = $index) {
+      <article class="row" cdkDrag [style.--from]="row.fromColor" [style.--to]="row.toColor">
+        <div class="row__top">
           <button
-            mat-menu-item
-            (click)="openEditor(conversion)"
+            type="button"
+            class="row__handle"
+            cdkDragHandle
+            [attr.aria-label]="'Drag ' + row.fromName + ' to ' + row.toName"
+            title="Drag to reorder"
           >
+            <app-icon name="grip" [size]="14" />
+          </button>
+
+          <span class="row__name" [title]="row.fromName + ' → ' + row.toName">
+            <span class="row__metric">{{ row.fromName }}</span>
+            <app-icon name="arrow-right" [size]="12" />
+            <span class="row__metric">{{ row.toName }}</span>
+          </span>
+
+          <button
+            appButton
+            size="sm"
+            type="button"
+            class="row__menu"
+            [iconOnly]="true"
+            [appMenuTrigger]="menu"
+            [attr.aria-label]="'Actions for ' + row.fromName + ' to ' + row.toName"
+          >
+            <app-icon name="more" />
+          </button>
+        </div>
+
+        <div class="row__progress">
+          <div
+            class="row__bar"
+            role="meter"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="barWidth(row)"
+            [attr.aria-label]="'Conversion rate ' + (row.percentage ?? 0) + '%'"
+          >
+            <span [style.width.%]="barWidth(row)"></span>
+          </div>
+          <span class="row__rate">{{ row.percentage === null ? '—' : row.percentage + '%' }}</span>
+        </div>
+
+        <dl class="row__stats">
+          <div>
+            <dt>Result</dt>
+            <dd>{{ row.toValue }} / {{ row.fromValue }}</dd>
+          </div>
+          <div title="Average {{ row.fromName }} per {{ row.toName }}">
+            <dt>Per result</dt>
+            <dd>{{ row.averagePerResult ?? '—' }}</dd>
+          </div>
+          <div
+            [title]="
+              row.historicalAverage === null
+                ? 'Not enough history yet'
+                : 'Based on a historical average of ' + row.historicalAverage
+            "
+          >
+            <dt>Next in</dt>
+            <dd>{{ row.remainingUntilNext ?? '—' }}</dd>
+          </div>
+        </dl>
+
+        <app-menu #menu>
+          <button appMenuItem (click)="openEditor(row)">
+            <app-icon name="edit" />
             Edit
           </button>
-
-          <button
-            mat-menu-item
-            (click)="deleteConversion(conversion.id)"
-          >
+          <div class="menu__separator" role="separator"></div>
+          <button appMenuItem [danger]="true" (click)="deleteConversion(row, index)">
+            <app-icon name="trash" />
             Delete
           </button>
-        </mat-menu>
-      </div>
+        </app-menu>
+      </article>
     } @empty {
-      <p class="conversion-panel__empty">
-        No conversions yet.
-      </p>
+      <div class="conversions__empty">
+        <p>Track how one step turns into the next.</p>
+        <button
+          appButton="secondary"
+          size="sm"
+          type="button"
+          [disabled]="store.metrics().length < 2"
+          (click)="openEditor()"
+        >
+          <app-icon name="plus" />
+          Add conversion
+        </button>
+      </div>
     }
   </div>
-
-  <button
-    mat-button
-    type="button"
-    class="conversion-panel__add"
-    [disabled]="store.metrics().length < 2"
-    (click)="openEditor()"
-  >
-    + Add conversion
-  </button>
 </section>

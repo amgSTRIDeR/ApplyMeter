@@ -116,6 +116,39 @@ export function buildActivityChartData(
   };
 }
 
+/** Daily net totals per metric for the last `days` days (oldest first). */
+export function buildDailySeries(
+  metrics: Metric[],
+  events: MetricEvent[],
+  days: number,
+  referenceDate = new Date(),
+): Map<MetricId, number[]> {
+  const today = new Date(referenceDate);
+  today.setHours(0, 0, 0, 0);
+
+  const indexByDate = new Map<string, number>();
+  for (let offset = 0; offset < days; offset++) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - (days - 1 - offset));
+    indexByDate.set(getLocalDateString(date), offset);
+  }
+
+  const series = new Map<MetricId, number[]>(
+    metrics.map((metric) => [metric.id, new Array<number>(days).fill(0)]),
+  );
+
+  for (const event of events) {
+    const values = series.get(event.metricId);
+    const index = values && indexByDate.get(getLocalDateString(new Date(event.createdAt)));
+
+    if (values && index !== undefined) {
+      values[index] += event.delta;
+    }
+  }
+
+  return series;
+}
+
 export function buildMetricTotals(
   metrics: Metric[],
   events: MetricEvent[],

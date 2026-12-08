@@ -3,137 +3,186 @@
   min-width: 0;
 }
 
-.metric-card {
-  box-sizing: border-box;
-
+.card {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  height: 152px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(
+      120% 70% at 100% 0%,
+      color-mix(in srgb, var(--metric) 9%, transparent),
+      transparent 65%
+    ),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow 160ms var(--ease),
+    border-color 160ms var(--ease);
 
-  min-width: 0;
-  height: 176px;
-  padding: 14px;
-
-  background: #ffffff;
-  border: 1px solid #e8e9ef;
-  border-radius: 12px;
-
-  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
-}
-
-.metric-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  height: 32px;
-}
-
-.metric-card__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-
-  width: 32px;
-  height: 32px;
-
-  color: var(--metric-color);
-  background: color-mix(
-    in srgb,
-    var(--metric-color) 12%,
-    white
-  );
-
-  border-radius: 9px;
-
-  svg {
-    width: 18px;
-    height: 18px;
-
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  &:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
   }
 }
 
-.metric-card__menu-button {
+.card__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+}
+
+.card__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
   width: 28px;
   height: 28px;
-  padding: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--metric) 15%, transparent);
+  color: var(--metric);
+  --icon-size: 16px;
+}
 
-  color: #9398a6;
+.card__name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  svg {
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
+.card__top {
+  position: relative;
+}
+
+// Revealed on hover over the name, so the name can use the full width.
+.card__tools {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  display: flex;
+  padding-left: 16px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, transparent, var(--surface) 14px);
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+
+  .card:hover &,
+  &:focus-within {
+    opacity: 1;
   }
 }
 
-.metric-card__title {
-  margin-top: 6px;
-
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  font-size: 13px;
-  font-weight: 600;
-  color: #404655;
-}
-
-.metric-card__value {
-  margin-top: 6px;
-
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -1px;
-
-  color: #202435;
-  font-variant-numeric: tabular-nums;
-}
-
-.metric-card__actions {
+.card__middle {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+}
 
+.card__figures {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card__value {
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  animation: value-pop 260ms var(--ease);
+}
+
+.card__period {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.card__spark {
+  flex-shrink: 0;
+  width: 76px;
+  height: 30px;
+  overflow: visible;
+}
+
+.card__spark-line {
+  fill: none;
+  stroke: var(--metric);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.card__spark-area {
+  fill: color-mix(in srgb, var(--metric) 14%, transparent);
+}
+
+.card__actions {
+  display: flex;
+  gap: 6px;
   margin-top: auto;
 }
 
-.metric-card__action {
-  width: 36px;
-  height: 36px;
-  padding: 6px;
+.card__minus {
+  --btn-bg: var(--surface-2);
+  --btn-border: var(--border);
+}
 
-  border: 1px solid #e5e7ed;
-  border-radius: 9px;
+.card__plus {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--metric);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  --icon-stroke: 2.2;
+  transition:
+    filter 120ms var(--ease),
+    transform 80ms var(--ease);
 
-  svg {
-    width: 18px;
-    height: 18px;
+  &:hover {
+    filter: brightness(1.08);
+  }
 
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--metric) 40%, transparent);
   }
 }
 
-.metric-card__action--minus {
-  background: #f8f9fc;
-  color: #656b78;
+.card__key {
+  margin-left: 2px;
+  border-color: rgb(255 255 255 / 35%);
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
 
-  &:disabled {
+@keyframes value-pop {
+  from {
+    transform: translateY(3px);
     opacity: 0.4;
   }
-}
-
-.metric-card__action.metric-card__action--plus {
-  background: var(--metric-color);
-  border-color: var(--metric-color);
-  color: #ffffff;
 }

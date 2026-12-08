@@ -1,0 +1,77 @@
+// Design tokens. Light is the default; dark applies for the system
+// preference unless the user forces a theme via [data-theme] on <html>.
+
+@mixin light {
+  color-scheme: light;
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-3: #eef0f4;
+  --border: #e5e7ed;
+  --border-strong: #d3d6de;
+  --text: #15171d;
+  --text-2: #565c6b;
+  --text-3: #8a909e;
+  --accent: #6d4fe0;
+  --accent-hover: #5f41d3;
+  --accent-soft: #f0ecff;
+  --on-accent: #ffffff;
+  --danger: #d63c3c;
+  --danger-soft: #fdeeee;
+  --success: #1f9d63;
+  --success-soft: #e8f7ef;
+  --chart-grid: #eceef2;
+  --shadow-sm: 0 1px 2px rgb(20 22 30 / 5%), 0 1px 1px rgb(20 22 30 / 3%);
+  --shadow-md: 0 4px 14px rgb(20 22 30 / 8%), 0 1px 3px rgb(20 22 30 / 6%);
+  --shadow-lg: 0 18px 48px rgb(20 22 30 / 18%), 0 3px 10px rgb(20 22 30 / 8%);
+  --backdrop: rgb(16 18 26 / 36%);
+}
+
+@mixin dark {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --surface: #16191f;
+  --surface-2: #1b1f26;
+  --surface-3: #232831;
+  --border: #252a33;
+  --border-strong: #323843;
+  --text: #eceef3;
+  --text-2: #a4aab7;
+  --text-3: #6e7584;
+  --accent: #8a72ff;
+  --accent-hover: #9b87ff;
+  --accent-soft: #241f3d;
+  --on-accent: #ffffff;
+  --danger: #ff6b6b;
+  --danger-soft: #3a1d21;
+  --success: #3ccf8e;
+  --success-soft: #16302a;
+  --chart-grid: #222730;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 35%), 0 1px 3px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 55%), 0 3px 10px rgb(0 0 0 / 35%);
+  --backdrop: rgb(0 0 0 / 55%);
+}
+
+:root {
+  @include light;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include dark;
+}
