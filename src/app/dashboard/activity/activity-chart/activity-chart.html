@@ -43,11 +43,17 @@
     }
   </div>
 
-  <div class="chart__legend scroll-thin" aria-label="Chart lines and notes">
-    @for (metric of store.metrics(); track metric.id) {
+  <div
+    #legend
+    class="chart__legend"
+    aria-label="Chart lines and notes"
+    [class.chart__legend--expanded]="legendExpanded()"
+  >
+    @for (metric of store.metrics(); track metric.id; let i = $index) {
       <button
         type="button"
         class="chip"
+        [style.order]="i * 2"
         [style.--chip]="metric.color"
         [attr.aria-pressed]="selectedIds().has(metric.id)"
         [title]="(selectedIds().has(metric.id) ? 'Hide ' : 'Show ') + metric.name"
@@ -58,10 +64,11 @@
       </button>
     }
 
-    @for (marker of store.chartMarkers(); track marker.id) {
+    @for (marker of store.chartMarkers(); track marker.id; let i = $index) {
       <button
         type="button"
         class="chip chip--note"
+        [style.order]="(store.metrics().length + i) * 2"
         [style.--chip]="marker.color"
         [title]="'Edit note: ' + marker.description"
         (click)="openMarkerEditor(marker)"
@@ -69,6 +76,19 @@
         <app-icon name="flag" [size]="13" />
         <span class="chip__date">{{ formatShort(marker.date) }}</span>
         <span class="chip__text">{{ marker.description }}</span>
+      </button>
+    }
+
+    @if (hiddenChips() > 0) {
+      <button
+        type="button"
+        class="chart__more"
+        [style.order]="moreOrder()"
+        [attr.aria-expanded]="legendExpanded()"
+        [title]="legendExpanded() ? 'Show fewer' : 'Show all lines and notes'"
+        (click)="toggleLegend()"
+      >
+        {{ legendExpanded() ? 'Less' : '+' + hiddenChips() }}
       </button>
     }
   </div>

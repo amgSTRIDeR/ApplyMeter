@@ -6,6 +6,8 @@ import {
   ElementRef,
   inject,
   OnDestroy,
+  afterNextRender,
+  signal,
   viewChild,
 } from '@angular/core';
 import {
@@ -134,6 +136,12 @@ export class ActivityChart implements OnDestroy {
   readonly formatShort = (value: string) => formatDate(value, shortDate);
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly legend = viewChild<ElementRef<HTMLElement>>('legend');
+
+  /** Chips that do not fit into the two visible legend rows. */
+  readonly hiddenChips = signal(0);
+  readonly legendExpanded = signal(false);
+  private legendObserver?: ResizeObserver;
   private chart?: Chart<'line', (number | null)[], string>;
 
   /** Data of the latest render, read by tooltip and tick callbacks. */
@@ -180,6 +188,80 @@ export class ActivityChart implements OnDestroy {
         this.render(canvas, data, markers);
       }
     });
+
+    // Re-measure the legend when chips change or the panel resizes.
+    effect(() => {
+      this.store.metrics();
+      this.store.chartMarkers();
+      this.remeasureLegend();
+    });
+
+    afterNextRender(() => {
+      const legend = this.legend()?.nativeElement;
+      if (legend) {
+        this.legendObserver = new ResizeObserver(() => this.remeasureLegend());
+        this.legendObserver.observe(legend);
+      }
+    });
+  }
+
+  toggleLegend(): void {
+    this.legendExpanded.update((value) => !value);
+  }
+
+  /** CSS order of the "+N" button: right after chip `moreAfter`. */
+  readonly moreOrder = computed(() =>
+    this.legendExpanded() ? 100_000 : (this.moreAfter() ?? 100_000) * 2 + 1,
+  );
+
+  /** Index of the last chip shown before the "+N" button, or null if all fit. */
+  private readonly moreAfter = signal<number | null>(null);
+
+  /** Starts measuring from scratch (chips changed or the panel resized). */
+  private remeasureLegend(): void {
+    this.moreAfter.set(null);
+    requestAnimationFrame(() => this.measureLegend());
+  }
+
+  /**
+   * Chips wrap into rows; only two are visible. Puts the "+N" button after
+   * the last chip of the second row, moving it back one chip at a time
+   * until the button itself fits on that row.
+   */
+  private measureLegend(): void {
+    const legend = this.legend()?.nativeElement;
+    const chips = legend ? [...legend.querySelectorAll<HTMLElement>('.chip')] : [];
+    const total = chips.length;
+
+    if (!legend || !total || this.legendExpanded()) {
+      return;
+    }
+
+    const rowTops = [...new Set(chips.map((chip) => chip.offsetTop))].sort((a, b) => a - b);
+    const thirdRow = rowTops[2];
+    const moreAfter = this.moreAfter();
+
+    if (moreAfter === null) {
+      if (thirdRow === undefined) {
+        this.hiddenChips.set(0);
+        return;
+      }
+
+      const lastVisible = chips.filter((chip) => chip.offsetTop < thirdRow).length - 1;
+      this.moreAfter.set(lastVisible);
+      this.hiddenChips.set(total - lastVisible - 1);
+      requestAnimationFrame(() => this.measureLegend());
+      return;
+    }
+
+    const button = legend.querySelector<HTMLElement>('.chart__more');
+    const firstTops = rowTops.slice(0, 2);
+
+    if (button && !firstTops.includes(button.offsetTop) && moreAfter > 0) {
+      this.moreAfter.set(moreAfter - 1);
+      this.hiddenChips.set(total - moreAfter);
+      requestAnimationFrame(() => this.measureLegend());
+    }
   }
 
   private render(canvas: HTMLCanvasElement, data: ActivityChartData, markers: ChartMarker[]): void {
@@ -381,6 +463,7 @@ export class ActivityChart implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.legendObserver?.disconnect();
     this.chart?.destroy();
   }
 }

@@ -60,36 +60,46 @@
 }
 
 .chart__legend {
-  // All chips wrap into at most two rows; more scroll vertically.
+  // All chips wrap into at most two rows; a "+N" button reveals the rest.
   --chip-height: 26px;
   --chip-gap: 6px;
+  position: relative;
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
   gap: var(--chip-gap);
-  max-height: calc(var(--chip-height) * 2 + var(--chip-gap));
+  max-height: calc(var(--chip-height) * 2 + var(--chip-gap) + 4px);
   min-width: 0;
-  overflow-y: auto;
-  // Fade the bottom edge only while more chips are hidden below: the scroll
-  // timeline is inactive (no fade) when everything fits.
-  mask-image: linear-gradient(#000 calc(100% - var(--legend-fade)), transparent);
-  animation: legend-fade linear both;
-  animation-timeline: scroll(self);
-}
+  padding: 2px 0;
+  overflow: hidden;
 
-@property --legend-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes legend-fade {
-  0%,
-  85% {
-    --legend-fade: 14px;
+  &--expanded {
+    max-height: none;
   }
-  100% {
-    --legend-fade: 0px;
+}
+
+.chart__more {
+  flex-shrink: 0;
+  height: var(--chip-height);
+  min-width: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 }
 

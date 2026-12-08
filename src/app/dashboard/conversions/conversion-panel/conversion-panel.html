@@ -18,21 +18,65 @@
   <div class="conversions__list scroll-thin" cdkDropList (cdkDropListDropped)="onDrop($event)">
     @for (row of store.conversionRows(); track row.id; let index = $index) {
       <article class="row" cdkDrag [style.--from]="row.fromColor" [style.--to]="row.toColor">
-        <div class="row__top">
-          <button
-            type="button"
-            class="row__handle"
-            cdkDragHandle
-            [attr.aria-label]="'Drag ' + row.fromName + ' to ' + row.toName"
-            title="Drag to reorder"
-          >
-            <app-icon name="grip" [size]="14" />
-          </button>
+        <button
+          type="button"
+          class="row__handle"
+          cdkDragHandle
+          [attr.aria-label]="'Drag ' + row.fromName + ' to ' + row.toName"
+          title="Drag to reorder"
+        >
+          <app-icon name="grip" [size]="14" />
+        </button>
 
-          <span class="row__name" [title]="row.fromName + ' → ' + row.toName">
-            <span class="row__metric">{{ row.fromName }}</span>
-            <app-icon name="arrow-right" [size]="12" />
-            <span class="row__metric">{{ row.toName }}</span>
+        <div class="row__body">
+          <div
+            class="funnel"
+            role="meter"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="barWidth(row)"
+            [attr.aria-label]="
+              row.toValue + ' ' + row.toName + ' from ' + row.fromValue + ' ' + row.fromName
+            "
+            [style.--rate]="barWidth(row) + '%'"
+          >
+            <div class="funnel__bar funnel__bar--from" [title]="row.fromName">
+              <b>{{ row.fromValue }}</b>
+              <span class="funnel__label">{{ row.fromName }}</span>
+            </div>
+            <div class="funnel__neck"></div>
+            <div class="funnel__to" [title]="row.toName">
+              <div class="funnel__bar funnel__bar--to">
+                <b>{{ row.toValue }}</b>
+                @if (barWidth(row) >= 55) {
+                  <span class="funnel__label">{{ row.toName }}</span>
+                }
+              </div>
+              @if (barWidth(row) < 55) {
+                <span class="funnel__label funnel__label--outside">{{ row.toName }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="row__rate">
+            <strong>{{ row.percentage === null ? '—' : row.percentage + '%' }}</strong>
+            <span>conversion</span>
+          </div>
+        </div>
+
+        <div class="row__stats">
+          <span class="stat" title="Average {{ row.fromName }} per {{ row.toName }}">
+            Per result <b>{{ row.averagePerResult ?? '—' }}</b>
+          </span>
+          <span
+            class="stat"
+            [title]="
+              row.historicalAverage === null
+                ? 'Not enough history yet'
+                : row.fromName + ' left until the next ' + row.toName + ', based on the average'
+            "
+          >
+            Next in <b>{{ row.remainingUntilNext ?? '—' }}</b>
           </span>
 
           <button
@@ -47,41 +91,6 @@
             <app-icon name="more" />
           </button>
         </div>
-
-        <div class="row__progress">
-          <div
-            class="row__bar"
-            role="meter"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            [attr.aria-valuenow]="barWidth(row)"
-            [attr.aria-label]="'Conversion rate ' + (row.percentage ?? 0) + '%'"
-          >
-            <span [style.width.%]="barWidth(row)"></span>
-          </div>
-          <span class="row__rate">{{ row.percentage === null ? '—' : row.percentage + '%' }}</span>
-        </div>
-
-        <dl class="row__stats">
-          <div>
-            <dt>Result</dt>
-            <dd>{{ row.toValue }} / {{ row.fromValue }}</dd>
-          </div>
-          <div title="Average {{ row.fromName }} per {{ row.toName }}">
-            <dt>Per result</dt>
-            <dd>{{ row.averagePerResult ?? '—' }}</dd>
-          </div>
-          <div
-            [title]="
-              row.historicalAverage === null
-                ? 'Not enough history yet'
-                : 'Based on a historical average of ' + row.historicalAverage
-            "
-          >
-            <dt>Next in</dt>
-            <dd>{{ row.remainingUntilNext ?? '—' }}</dd>
-          </div>
-        </dl>
 
         <app-menu #menu>
           <button appMenuItem (click)="openEditor(row)">
