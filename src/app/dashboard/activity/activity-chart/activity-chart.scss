@@ -110,7 +110,10 @@
   align-items: center;
   gap: 6px;
   height: var(--chip-height);
-  max-width: 220px;
+  // Two long chips still fit on one legend row.
+  max-width: 200px;
+  min-width: 0;
+  overflow: hidden;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
