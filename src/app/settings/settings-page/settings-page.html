@@ -248,26 +248,39 @@
     </div>
   </section>
 
-  <!-- Support -->
+  <!-- About and support -->
   <section class="support panel">
-    <div class="row__text">
-      <span class="row__label">Enjoying ApplyMeter?</span>
-      <span class="row__hint">
-        It is free, private and has no ads. If it helps your job search, you can support its
-        development.
+    <img class="support__avatar" src="avatar.webp" alt="" width="48" height="48" />
+    <div class="support__text">
+      <span class="row__label">
+        Made by
+        <a class="support__author" [href]="authorUrl" target="_blank" rel="noopener noreferrer"
+          >amgSTRIDeR</a
+        >
       </span>
+      <span class="row__hint">
+        ApplyMeter is free, private and has no ads. If it helps you, you can support its development
+        or follow the project on GitHub.
+      </span>
+      <div class="support__links">
+        <a
+          appButton="secondary"
+          size="sm"
+          class="support__link"
+          [href]="supportUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <app-icon name="heart" />
+          Support development
+        </a>
+        <a appButton size="sm" [href]="authorUrl" target="_blank" rel="noopener noreferrer">
+          <app-icon name="code" />
+          GitHub
+          <app-icon name="external" [size]="13" />
+        </a>
+      </div>
     </div>
-    <a
-      appButton="secondary"
-      size="sm"
-      class="support__link"
-      [href]="supportUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <app-icon name="heart" />
-      Support development
-    </a>
   </section>
 
   @if (version) {

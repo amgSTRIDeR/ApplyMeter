@@ -27,6 +27,7 @@ import {
 
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
+const AUTHOR_URL = 'https://github.com/amgSTRIDeR';
 
 const deletedFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -48,6 +49,7 @@ export class SettingsPage {
   private readonly chromeStorage = inject(ChromeStorage);
   private readonly toasts = inject(Toasts);
   readonly supportUrl = SUPPORT_URL;
+  readonly authorUrl = AUTHOR_URL;
 
   readonly version = globalThis.chrome?.runtime?.getManifest?.().version ?? '';
 

@@ -138,6 +138,16 @@ try {
     await tab.close();
   });
 
+  await check('author block shows the avatar and links to GitHub', async () => {
+    const loaded = await page.evaluate(() => {
+      const img = document.querySelector('.support__avatar');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    assert(loaded, 'avatar did not load');
+    const href = await page.getAttribute('a:has-text("GitHub")', 'href');
+    assert(href === 'https://github.com/amgSTRIDeR', `GitHub link: ${href}`);
+  });
+
   await check('theme menu in the header switches to dark', async () => {
     await page.click('[aria-label^="Theme"]');
     await page.click('[role="menuitem"]:has-text("Dark")');

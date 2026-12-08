@@ -127,21 +127,48 @@
 
 .support {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   padding: 16px;
+}
 
-  .row__text {
-    flex: 1;
+.support__avatar {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  object-fit: cover;
+}
+
+.support__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.support__author {
+  color: var(--accent);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
   }
 }
 
-.support__link {
-  flex-shrink: 0;
+.support__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 
-  app-icon {
-    color: #e0457b;
-  }
+.support__link app-icon {
+  color: #e0457b;
 }
 
 .settings__footer {
