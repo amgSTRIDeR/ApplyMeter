@@ -32,17 +32,17 @@
 .card__top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
-  height: 28px;
+  height: 30px;
 }
 
 .card__icon {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--metric) 15%, transparent);
   color: var(--metric);
@@ -50,13 +50,18 @@
 }
 
 .card__name {
+  // Up to two lines next to the icon; only longer names are clipped.
+  display: -webkit-box;
   flex: 1;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .card__top {

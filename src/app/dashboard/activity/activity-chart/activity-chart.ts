@@ -67,6 +67,29 @@ const weekDate = new Intl.DateTimeFormat(undefined, {
 /** Fits "100%" and four-digit counts at 11px. */
 const Y_AXIS_WIDTH = 40;
 
+/** Width of the legend's "+N" / "Less" button (fixed in the stylesheet). */
+const MORE_BUTTON_WIDTH = 48;
+const LEGEND_GAP = 6;
+
+/** Rows needed to wrap items of the given widths into `available` px. */
+function countRows(widths: number[], available: number): number {
+  let rows = 1;
+  let x = 0;
+
+  for (const width of widths) {
+    if (x === 0) {
+      x = width;
+    } else if (x + LEGEND_GAP + width <= available + 0.5) {
+      x += LEGEND_GAP + width;
+    } else {
+      rows++;
+      x = width;
+    }
+  }
+
+  return rows;
+}
+
 export const SCALE_OPTIONS: SegmentedOption<ChartScale>[] = [
   { value: 'count', label: '#', title: 'Count: real numbers', ariaLabel: 'Count' },
   {
@@ -217,51 +240,42 @@ export class ActivityChart implements OnDestroy {
   /** Index of the last chip shown before the "+N" button, or null if all fit. */
   private readonly moreAfter = signal<number | null>(null);
 
-  /** Starts measuring from scratch (chips changed or the panel resized). */
   private remeasureLegend(): void {
-    this.moreAfter.set(null);
     requestAnimationFrame(() => this.measureLegend());
   }
 
   /**
-   * Chips wrap into rows; only two are visible. Puts the "+N" button after
-   * the last chip of the second row, moving it back one chip at a time
-   * until the button itself fits on that row.
+   * Chips wrap into rows and only two are visible. Simulates the wrapping
+   * from chip widths (which do not depend on the order) and puts the "+N"
+   * button after the most chips that still fit in two rows with it.
    */
   private measureLegend(): void {
     const legend = this.legend()?.nativeElement;
     const chips = legend ? [...legend.querySelectorAll<HTMLElement>('.chip')] : [];
-    const total = chips.length;
 
-    if (!legend || !total || this.legendExpanded()) {
+    if (!legend || !chips.length) {
+      this.moreAfter.set(null);
+      this.hiddenChips.set(0);
       return;
     }
 
-    const rowTops = [...new Set(chips.map((chip) => chip.offsetTop))].sort((a, b) => a - b);
-    const thirdRow = rowTops[2];
-    const moreAfter = this.moreAfter();
+    const widths = chips.map((chip) => chip.getBoundingClientRect().width);
+    const available = legend.clientWidth;
 
-    if (moreAfter === null) {
-      if (thirdRow === undefined) {
-        this.hiddenChips.set(0);
-        return;
-      }
-
-      const lastVisible = chips.filter((chip) => chip.offsetTop < thirdRow).length - 1;
-      this.moreAfter.set(lastVisible);
-      this.hiddenChips.set(total - lastVisible - 1);
-      requestAnimationFrame(() => this.measureLegend());
+    if (countRows(widths, available) <= 2) {
+      this.moreAfter.set(null);
+      this.hiddenChips.set(0);
+      this.legendExpanded.set(false);
       return;
     }
 
-    const button = legend.querySelector<HTMLElement>('.chart__more');
-    const firstTops = rowTops.slice(0, 2);
-
-    if (button && !firstTops.includes(button.offsetTop) && moreAfter > 0) {
-      this.moreAfter.set(moreAfter - 1);
-      this.hiddenChips.set(total - moreAfter);
-      requestAnimationFrame(() => this.measureLegend());
+    let shown = chips.length - 1;
+    while (shown > 1 && countRows([...widths.slice(0, shown), MORE_BUTTON_WIDTH], available) > 2) {
+      shown--;
     }
+
+    this.moreAfter.set(shown - 1);
+    this.hiddenChips.set(chips.length - shown);
   }
 
   private render(canvas: HTMLCanvasElement, data: ActivityChartData, markers: ChartMarker[]): void {

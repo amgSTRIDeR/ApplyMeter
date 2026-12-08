@@ -80,9 +80,10 @@
 
 .chart__more {
   flex-shrink: 0;
+  // Fixed: the legend layout is computed with this width (MORE_BUTTON_WIDTH).
+  width: 48px;
   height: var(--chip-height);
-  min-width: 44px;
-  padding: 0 10px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-3);
@@ -141,6 +142,7 @@
 }
 
 .chip__dot {
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border: 1.5px solid var(--chip);
