@@ -78,9 +78,14 @@
           <span
             class="stat"
             [title]="
-              row.historicalAverage === null
+              row.forecastBasis === null
                 ? 'Not enough history yet'
-                : row.fromName + ' left until the next ' + row.toName + ', based on the average'
+                : row.fromName +
+                  ' left until the next ' +
+                  row.toName +
+                  (row.forecastBasis === 'period'
+                    ? ', based on the average for this period'
+                    : ', based on the all-time average (no results in this period)')
             "
           >
             Next in <b>{{ row.remainingUntilNext ?? '—' }}</b>

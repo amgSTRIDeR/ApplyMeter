@@ -49,6 +49,8 @@ export interface ConversionRow extends Conversion {
   averagePerResult: number | null;
   historicalAverage: number | null;
   remainingUntilNext: number | null;
+  /** Which average "Next in" uses: the selected period, or all time as a fallback. */
+  forecastBasis: 'period' | 'all' | null;
 }
 
 /** Minimum number of days shown for the "all time" chart. */
@@ -279,6 +281,16 @@ export function buildConversionRows(
     const toMetric = metrics.get(conversion.toMetricId)!;
     const fromValue = totals.get(conversion.fromMetricId) ?? 0;
     const toValue = totals.get(conversion.toMetricId) ?? 0;
+    const averagePerResult = toValue > 0 ? Math.round((fromValue / toValue) * 10) / 10 : null;
+    const forecast = calculateConversionForecast(
+      chronologicalEvents,
+      conversion.fromMetricId,
+      conversion.toMetricId,
+    );
+    const forecastAverage =
+      averagePerResult !== null && averagePerResult > 0
+        ? averagePerResult
+        : forecast.historicalAverage;
 
     return {
       ...conversion,
@@ -289,12 +301,15 @@ export function buildConversionRows(
       fromValue,
       toValue,
       percentage: fromValue > 0 ? Math.round((toValue / fromValue) * 100) : null,
-      averagePerResult: toValue > 0 ? Math.round((fromValue / toValue) * 10) / 10 : null,
-      ...calculateConversionForecast(
-        chronologicalEvents,
-        conversion.fromMetricId,
-        conversion.toMetricId,
-      ),
+      averagePerResult,
+      historicalAverage: forecast.historicalAverage,
+      // Same average as "Per result" (the selected period); all time only
+      // when the period has no results to average.
+      remainingUntilNext:
+        forecastAverage === null
+          ? null
+          : Math.max(0, Math.ceil(forecastAverage) - forecast.sinceLastResult),
+      forecastBasis: forecastAverage === null ? null : averagePerResult !== null ? 'period' : 'all',
     };
   });
 }
@@ -308,8 +323,12 @@ export function calculateConversionForecast(
   events: MetricEvent[],
   fromMetricId: MetricId,
   toMetricId: MetricId,
-): Pick<ConversionRow, 'historicalAverage' | 'remainingUntilNext'> {
-  const empty = { historicalAverage: null, remainingUntilNext: null };
+): Pick<ConversionRow, 'historicalAverage' | 'remainingUntilNext'> & { sinceLastResult: number } {
+  const sinceStart = events.reduce(
+    (sum, event) => (event.metricId === fromMetricId ? sum + event.delta : sum),
+    0,
+  );
+  const empty = { historicalAverage: null, remainingUntilNext: null, sinceLastResult: sinceStart };
 
   // Index of the event that produced each surviving result; decrements
   // cancel the most recent results.
@@ -352,10 +371,11 @@ export function calculateConversionForecast(
   const historicalAverage = completedSourceTotal / resultEventIndices.length;
 
   if (historicalAverage <= 0) {
-    return empty;
+    return { ...empty, sinceLastResult: sourceSinceLastResult };
   }
 
   return {
+    sinceLastResult: sourceSinceLastResult,
     historicalAverage: Math.round(historicalAverage * 10) / 10,
     remainingUntilNext: Math.max(0, Math.ceil(historicalAverage) - sourceSinceLastResult),
   };

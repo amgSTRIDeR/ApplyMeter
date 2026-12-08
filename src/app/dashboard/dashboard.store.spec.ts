@@ -202,8 +202,15 @@ describe('DashboardStore conversion period', () => {
     expect(store.conversionPeriod()).toBe('all');
     expect([row().fromValue, row().toValue]).toEqual([6, 1]);
 
+    // All time: 6 per result, nothing sent after the interview yet.
+    expect(row().remainingUntilNext).toBe(6);
+    expect(row().forecastBasis).toBe('period');
+
     store.setConversionPeriod('30d');
     expect([row().fromValue, row().toValue]).toEqual([2, 1]);
     expect(row().percentage).toBe(50);
+    // "Next in" follows the period average shown as "Per result".
+    expect(row().averagePerResult).toBe(2);
+    expect(row().remainingUntilNext).toBe(2);
   });
 });

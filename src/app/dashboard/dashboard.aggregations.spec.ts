@@ -115,6 +115,7 @@ describe('calculateConversionForecast', () => {
     expect(calculateConversionForecast([event('a')], 'a', 'b')).toEqual({
       historicalAverage: null,
       remainingUntilNext: null,
+      sinceLastResult: 1,
     });
   });
 
@@ -132,6 +133,7 @@ describe('calculateConversionForecast', () => {
     expect(calculateConversionForecast(events, 'a', 'b')).toEqual({
       historicalAverage: 2,
       remainingUntilNext: 1,
+      sinceLastResult: 1,
     });
   });
 
