@@ -49,7 +49,7 @@
       [iconOnly]="true"
       [disabled]="!canDecrement()"
       [attr.aria-label]="'Decrease ' + metric().name"
-      title="Undo one"
+      title="Remove the last one"
       (click)="decrement.emit(metric().id)"
     >
       <app-icon name="minus" [size]="16" />

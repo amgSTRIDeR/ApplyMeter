@@ -46,7 +46,35 @@ describe('DashboardStore', () => {
     await settle();
 
     expect(store.allTimeMetricTotals().get('applications')).toBe(1);
-    expect((await readStored()).events.map((event) => event.delta)).toEqual([1, 1, -1]);
+    expect((await readStored()).events.map((event) => event.delta)).toEqual([1]);
+  });
+
+  it('decrement removes the latest event instead of recording -1', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+    const state = createDefaultAppState();
+    state.events.push(
+      { id: 'old', metricId: 'applications', delta: 1, createdAt: yesterday },
+      { id: 'bulk', metricId: 'applications', delta: 2, createdAt: yesterday },
+    );
+    await chrome.storage.local.set({ [STORAGE_KEYS.state]: state });
+    const store = await createStore();
+
+    store.decrementMetric('applications');
+    await settle();
+
+    // Nothing recorded today: the chart shows no negative day.
+    expect((await readStored()).events).toEqual([
+      { id: 'old', metricId: 'applications', delta: 1, createdAt: yesterday },
+      { id: 'bulk', metricId: 'applications', delta: 1, createdAt: yesterday },
+    ]);
+
+    store.decrementMetric('applications');
+    store.decrementMetric('applications');
+    store.decrementMetric('applications');
+    await settle();
+
+    expect((await readStored()).events).toEqual([]);
+    expect(store.allTimeMetricTotals().get('applications') ?? 0).toBe(0);
   });
 
   it('keeps events written by the background worker', async () => {

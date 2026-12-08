@@ -26,6 +26,7 @@ import {
   type DashboardConfig,
   type DashboardPeriod,
   type MetricData,
+  type MetricEvent,
   type MetricId,
   type PersistedAppState,
 } from './dashboard.models';
@@ -37,6 +38,26 @@ const SPARKLINE_DAYS = 14;
 
 /** A pure state transition; returns null when it does not apply. */
 type Mutation = (state: PersistedAppState) => PersistedAppState | null;
+
+/** The most recent event that added to a metric. */
+export function latestPositiveEvent(
+  events: readonly MetricEvent[],
+  metricId: MetricId,
+): MetricEvent | undefined {
+  let latest: MetricEvent | undefined;
+
+  for (const event of events) {
+    if (
+      event.metricId === metricId &&
+      event.delta > 0 &&
+      (!latest || event.createdAt >= latest.createdAt)
+    ) {
+      latest = event;
+    }
+  }
+
+  return latest;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -154,8 +175,40 @@ export class DashboardStore {
     this.changeMetric(metricId, 1);
   }
 
+  /**
+   * Undoes the latest "+1": removes the most recent positive event (or
+   * lowers it by one if it was larger). Recording a -1 instead would show
+   * negative values on the chart and in period totals.
+   */
   decrementMetric(metricId: MetricId): void {
-    this.changeMetric(metricId, -1);
+    const target = latestPositiveEvent(this.state().events, metricId);
+
+    if (!target) {
+      return;
+    }
+
+    const { id, delta } = target;
+
+    this.mutate((state) => {
+      const event = state.events.find((item) => item.id === id);
+      const total = state.events.reduce(
+        (sum, item) => (item.metricId === metricId ? sum + item.delta : sum),
+        0,
+      );
+
+      // Already undone (e.g. re-applied after an external change).
+      if (!event || event.delta !== delta || total <= 0) {
+        return null;
+      }
+
+      return {
+        ...state,
+        events:
+          delta > 1
+            ? state.events.map((item) => (item.id === id ? { ...item, delta: delta - 1 } : item))
+            : state.events.filter((item) => item.id !== id),
+      };
+    });
   }
 
   private changeMetric(metricId: MetricId, delta: number): void {

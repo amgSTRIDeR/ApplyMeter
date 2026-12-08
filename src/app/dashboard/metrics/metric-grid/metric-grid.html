@@ -13,7 +13,7 @@
           [metric]="metric"
           [value]="store.metricTotals().get(metric.id) ?? 0"
           [periodLabel]="periodLabel()"
-          [canDecrement]="(store.allTimeMetricTotals().get(metric.id) ?? 0) > 0"
+          [canDecrement]="(store.metricTotals().get(metric.id) ?? 0) > 0"
           [trend]="store.sparklines().get(metric.id) ?? []"
           [shortcut]="shortcutFor(index)"
           (increment)="store.incrementMetric($event)"
