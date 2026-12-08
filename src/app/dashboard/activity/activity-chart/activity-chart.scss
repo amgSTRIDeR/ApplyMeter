@@ -60,6 +60,7 @@
 }
 
 .chart__legend {
+  flex-shrink: 0;
   mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
   padding-right: 20px;
   min-width: 0;
@@ -67,6 +68,11 @@
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
+
+  // Second row (notes) sits right under the metrics.
+  & + & {
+    margin-top: -4px;
+  }
 }
 
 .chip {

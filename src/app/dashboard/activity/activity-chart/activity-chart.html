@@ -43,7 +43,7 @@
     }
   </div>
 
-  <div class="chart__legend scroll-thin" aria-label="Chart lines and notes">
+  <div class="chart__legend scroll-thin" aria-label="Chart lines">
     @for (metric of store.metrics(); track metric.id) {
       <button
         type="button"
@@ -57,19 +57,23 @@
         {{ metric.name }}
       </button>
     }
-
-    @for (marker of store.chartMarkers(); track marker.id) {
-      <button
-        type="button"
-        class="chip chip--note"
-        [style.--chip]="marker.color"
-        [title]="'Edit note: ' + marker.description"
-        (click)="openMarkerEditor(marker)"
-      >
-        <app-icon name="flag" [size]="13" />
-        <span class="chip__date">{{ formatShort(marker.date) }}</span>
-        <span class="chip__text">{{ marker.description }}</span>
-      </button>
-    }
   </div>
+
+  @if (store.chartMarkers().length) {
+    <div class="chart__legend chart__legend--notes scroll-thin" aria-label="Notes">
+      @for (marker of store.chartMarkers(); track marker.id) {
+        <button
+          type="button"
+          class="chip chip--note"
+          [style.--chip]="marker.color"
+          [title]="'Edit note: ' + marker.description"
+          (click)="openMarkerEditor(marker)"
+        >
+          <app-icon name="flag" [size]="13" />
+          <span class="chip__date">{{ formatShort(marker.date) }}</span>
+          <span class="chip__text">{{ marker.description }}</span>
+        </button>
+      }
+    </div>
+  }
 </section>
