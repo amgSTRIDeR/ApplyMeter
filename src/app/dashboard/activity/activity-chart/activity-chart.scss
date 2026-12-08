@@ -51,7 +51,21 @@
   }
 }
 
+.chart__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart__scale {
+  flex-shrink: 0;
+}
+
 .chart__legend {
+  flex: 1;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  padding-right: 20px;
+  min-width: 0;
   display: flex;
   gap: 6px;
   overflow-x: auto;

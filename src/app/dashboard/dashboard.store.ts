@@ -15,8 +15,10 @@ import {
   METRIC_NAME_MAX_LENGTH,
 } from './dashboard.defaults';
 import {
+  isChartScale,
   isDashboardPeriod,
   type ChartMarker,
+  type ChartScale,
   type ChartMarkerData,
   type Conversion,
   type ConversionData,
@@ -81,6 +83,7 @@ export class DashboardStore {
 
   readonly chartMetricIds = computed(() => this.config().chartMetricIds);
   readonly chartPeriod = computed(() => this.config().period);
+  readonly chartScale = computed(() => this.config().chartScale);
   readonly metricsPeriod = computed(() => this.config().metricsPeriod);
   readonly chartMarkers = computed(() => this.state().chartMarkers);
   readonly conversions = computed(() => this.state().conversions);
@@ -105,6 +108,7 @@ export class DashboardStore {
       dashboardConfig.chartMetricIds,
       chartMarkers,
       dashboardConfig.period,
+      'auto',
     );
   });
 
@@ -388,6 +392,12 @@ export class DashboardStore {
         },
       };
     });
+  }
+
+  setChartScale(scale: ChartScale): void {
+    if (isChartScale(scale)) {
+      this.updateConfig(() => ({ chartScale: scale }));
+    }
   }
 
   setChartPeriod(period: DashboardPeriod): void {

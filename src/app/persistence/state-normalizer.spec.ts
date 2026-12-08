@@ -81,3 +81,20 @@ describe('parseBackup', () => {
     expect(parseBackup([]).ok).toBe(false);
   });
 });
+
+describe('chart scale setting', () => {
+  it('defaults to real counts for older data and backups', () => {
+    const legacy = createDefaultAppState() as unknown as Record<string, any>;
+    delete legacy['dashboardConfig'].chartScale;
+
+    expect(normalizeState(legacy).dashboardConfig.chartScale).toBe('count');
+    expect(parseBackup(legacy).ok).toBe(true);
+  });
+
+  it('rejects an unknown scale in a backup', () => {
+    const backup = createDefaultAppState() as unknown as Record<string, any>;
+    backup['dashboardConfig'].chartScale = 'log';
+
+    expect(parseBackup(backup).ok).toBe(false);
+  });
+});

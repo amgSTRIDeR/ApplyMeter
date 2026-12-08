@@ -28,7 +28,7 @@ ONE-CLICK COUNTING
 • Optionally make the toolbar icon itself add one
 
 SEE WHAT WORKS
-• Activity chart for the last 7, 30, 90 days or all time
+• Activity chart for the last 7, 30, 90 days or all time, by day or week
 • Notes on the chart ("Rewrote CV", "Portfolio online") to see what moved
   the needle
 • Conversion rates between steps — e.g. applications → interviews — with an

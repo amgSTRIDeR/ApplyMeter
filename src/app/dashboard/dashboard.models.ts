@@ -37,6 +37,13 @@ export interface Conversion {
 export type ConversionData = Pick<Conversion, 'fromMetricId' | 'toMetricId'>;
 
 export type DashboardPeriod = '7d' | '30d' | '90d' | 'all';
+
+/** `count`: real values; `relative`: each line scaled to its own peak. */
+export type ChartScale = 'count' | 'relative';
+
+export function isChartScale(value: unknown): value is ChartScale {
+  return value === 'count' || value === 'relative';
+}
 export type BadgePeriod = 'today' | DashboardPeriod;
 
 export const DASHBOARD_PERIODS: readonly DashboardPeriod[] = ['7d', '30d', '90d', 'all'];
@@ -65,6 +72,7 @@ export interface DashboardConfig {
   conversionOrder: ConversionId[];
   period: DashboardPeriod;
   metricsPeriod: DashboardPeriod;
+  chartScale: ChartScale;
 }
 
 export interface PersistedAppState {

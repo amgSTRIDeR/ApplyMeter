@@ -11,6 +11,7 @@ import {
   METRIC_NAME_MAX_LENGTH,
 } from '../dashboard/dashboard.defaults';
 import {
+  isChartScale,
   isDashboardPeriod,
   type ChartMarker,
   type Conversion,
@@ -192,6 +193,9 @@ export function normalizeState(raw: unknown): PersistedAppState {
       metricsPeriod: isDashboardPeriod(config['metricsPeriod'])
         ? config['metricsPeriod']
         : defaults.dashboardConfig.metricsPeriod,
+      chartScale: isChartScale(config['chartScale'])
+        ? config['chartScale']
+        : defaults.dashboardConfig.chartScale,
     },
   };
 }
@@ -271,7 +275,8 @@ export function parseBackup(
   }
 
   const conversionIds = new Set((conversions as Conversion[]).map((conversion) => conversion.id));
-  const { metricOrder, chartMetricIds, conversionOrder, period, metricsPeriod } = dashboardConfig;
+  const { metricOrder, chartMetricIds, conversionOrder, period, metricsPeriod, chartScale } =
+    dashboardConfig;
 
   if (
     !isUniqueStringArray(metricOrder) ||
@@ -279,6 +284,7 @@ export function parseBackup(
     !isUniqueStringArray(conversionOrder) ||
     !isDashboardPeriod(period) ||
     (metricsPeriod !== undefined && !isDashboardPeriod(metricsPeriod)) ||
+    (chartScale !== undefined && !isChartScale(chartScale)) ||
     !metricOrder.every((id) => metricIds.has(id)) ||
     ![...activeIds].every((id) => metricOrder.includes(id)) ||
     !chartMetricIds.every((id) => activeIds.has(id)) ||

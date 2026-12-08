@@ -2,9 +2,7 @@
   <header class="chart__header">
     <div>
       <h2 class="panel__title">Activity</h2>
-      <p class="chart__subtitle" title="Each line is scaled to its own busiest day">
-        Daily changes · relative scale
-      </p>
+      <p class="chart__subtitle">{{ subtitle() }}</p>
     </div>
 
     <div class="chart__actions">
@@ -39,33 +37,43 @@
     }
   </div>
 
-  <div class="chart__legend scroll-thin" aria-label="Chart lines and notes">
-    @for (metric of store.metrics(); track metric.id) {
-      <button
-        type="button"
-        class="chip"
-        [style.--chip]="metric.color"
-        [attr.aria-pressed]="selectedIds().has(metric.id)"
-        [title]="(selectedIds().has(metric.id) ? 'Hide ' : 'Show ') + metric.name"
-        (click)="toggleMetric(metric.id)"
-      >
-        <span class="chip__dot"></span>
-        {{ metric.name }}
-      </button>
-    }
+  <div class="chart__footer">
+    <div class="chart__legend scroll-thin" aria-label="Chart lines and notes">
+      @for (metric of store.metrics(); track metric.id) {
+        <button
+          type="button"
+          class="chip"
+          [style.--chip]="metric.color"
+          [attr.aria-pressed]="selectedIds().has(metric.id)"
+          [title]="(selectedIds().has(metric.id) ? 'Hide ' : 'Show ') + metric.name"
+          (click)="toggleMetric(metric.id)"
+        >
+          <span class="chip__dot"></span>
+          {{ metric.name }}
+        </button>
+      }
 
-    @for (marker of store.chartMarkers(); track marker.id) {
-      <button
-        type="button"
-        class="chip chip--note"
-        [style.--chip]="marker.color"
-        [title]="'Edit note: ' + marker.description"
-        (click)="openMarkerEditor(marker)"
-      >
-        <app-icon name="flag" [size]="13" />
-        <span class="chip__date">{{ formatShort(marker.date) }}</span>
-        <span class="chip__text">{{ marker.description }}</span>
-      </button>
-    }
+      @for (marker of store.chartMarkers(); track marker.id) {
+        <button
+          type="button"
+          class="chip chip--note"
+          [style.--chip]="marker.color"
+          [title]="'Edit note: ' + marker.description"
+          (click)="openMarkerEditor(marker)"
+        >
+          <app-icon name="flag" [size]="13" />
+          <span class="chip__date">{{ formatShort(marker.date) }}</span>
+          <span class="chip__text">{{ marker.description }}</span>
+        </button>
+      }
+    </div>
+
+    <app-segmented
+      class="chart__scale"
+      label="Chart scale"
+      [options]="scaleOptions"
+      [value]="store.chartScale()"
+      (valueChange)="store.setChartScale($event)"
+    />
   </div>
 </section>

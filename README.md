@@ -10,7 +10,8 @@ Track applications, interviews, offers, and rejections in one place — with sim
 * Add one with a click, the digit keys `1`–`9`, a global keyboard shortcut,
   the toolbar icon or the right-click menu
 * Sparkline of the last 14 days on every metric card
-* Activity chart for 7, 30, 90 days or all time, with toggleable lines
+* Activity chart for 7, 30, 90 days or all time — real numbers or each line
+  relative to its peak, grouped by week for long ranges
 * Notes on the chart (e.g. "Updated CV") to see what made a difference
 * Conversion rates between steps, with a forecast of how many more are needed
 * Counter on the extension icon for a chosen metric and period

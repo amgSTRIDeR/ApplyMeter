@@ -16,9 +16,26 @@ export interface ChartSeries {
   values: number[];
 }
 
+export type ChartGranularity = 'day' | 'week';
+
 export interface ActivityChartData {
+  /** Local dates (`YYYY-MM-DD`); for weeks, the Monday starting the week. */
   labels: string[];
   series: ChartSeries[];
+  granularity: ChartGranularity;
+  /** Index of the label containing each day in range (used for notes). */
+  indexByDate: Map<string, number>;
+  /** The last bucket is still in progress (a week that has not ended). */
+  lastBucketPartial: boolean;
+}
+
+/** Ranges longer than this are grouped by week. */
+export const WEEKLY_THRESHOLD_DAYS = 60;
+
+function startOfWeek(date: Date): Date {
+  const monday = new Date(date);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
 }
 
 export interface ConversionRow extends Conversion {
@@ -43,6 +60,7 @@ export function buildActivityChartData(
   selectedIds: MetricId[],
   chartMarkers: ChartMarker[] = [],
   period: DashboardPeriod = 'all',
+  granularity: ChartGranularity | 'auto' = 'day',
   referenceDate = new Date(),
 ): ActivityChartData {
   const metricById = new Map(metrics.map((metric) => [metric.id, metric]));
@@ -80,13 +98,29 @@ export function buildActivityChartData(
     firstDay.setHours(0, 0, 0, 0);
   }
 
+  const spanDays = Math.round((today.getTime() - firstDay.getTime()) / 864e5) + 1;
+  const resolved: ChartGranularity =
+    granularity === 'auto' ? (spanDays > WEEKLY_THRESHOLD_DAYS ? 'week' : 'day') : granularity;
+
+  // Start weekly charts on a Monday so the first bucket is a full week.
+  const rangeStart = resolved === 'week' ? startOfWeek(firstDay) : firstDay;
+  const days: Date[] = [];
+
+  for (const date = new Date(rangeStart); date <= today; date.setDate(date.getDate() + 1)) {
+    days.push(new Date(date));
+  }
+
   const labels: string[] = [];
   const indexByDate = new Map<string, number>();
 
-  for (const date = new Date(firstDay); date <= today; date.setDate(date.getDate() + 1)) {
-    const label = getLocalDateString(date);
-    indexByDate.set(label, labels.length);
-    labels.push(label);
+  for (const day of days) {
+    const label = getLocalDateString(resolved === 'week' ? startOfWeek(day) : day);
+
+    if (labels.at(-1) !== label) {
+      labels.push(label);
+    }
+
+    indexByDate.set(getLocalDateString(day), labels.length - 1);
   }
 
   const valuesById = new Map<MetricId, number[]>(
@@ -107,6 +141,9 @@ export function buildActivityChartData(
 
   return {
     labels,
+    granularity: resolved,
+    indexByDate,
+    lastBucketPartial: resolved === 'week' && today.getDay() !== 0,
     series: selectedMetrics.map((metric) => ({
       id: metric.id,
       name: metric.name,
