@@ -49,17 +49,17 @@ import { Icon } from '../../ui/icon/icon';
       flex-direction: column;
       gap: 12px;
       min-height: 100%;
-      padding: 14px 16px 16px;
+      padding: 12px 16px;
     }
 
     .panels {
       display: grid;
-      flex-shrink: 0;
+      flex: 1 0 340px;
       grid-template-columns: minmax(0, 1fr) 280px;
-      grid-template-rows: 100%;
+      grid-template-rows: minmax(0, 1fr);
       gap: 12px;
-      /* Fixed height: Chart.js sizes the canvas from its container. */
-      height: 340px;
+      /* Fills the rest of the popup; Chart.js sizes the canvas from it. */
+      min-height: 340px;
     }
 
     .skeleton,
