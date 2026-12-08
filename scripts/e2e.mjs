@@ -284,6 +284,48 @@ try {
     assert(left.id === 'y1' && left.delta === 1, `left: ${JSON.stringify(left)}`);
   });
 
+  await check('quick metric from a card menu; the badge takes its colour', async () => {
+    await page.goto(`chrome-extension://${extensionId}/index.html`);
+    await page.evaluate(() =>
+      chrome.storage.local.remove(['applymeter.hotkeyMetricId', 'applymeter.badgeMetricId']),
+    );
+    const card = page.locator('app-metric-card').nth(1);
+    await card.hover();
+    await card.locator('[aria-label^="Actions"]').click();
+    await page.click('[role="menuitem"]:has-text("Use as quick metric")');
+
+    const expected = await page.evaluate(async () => {
+      const state = (await chrome.storage.local.get('applymeter.state'))['applymeter.state'];
+      return state.metrics.find((m) => m.id === 'interviews').color;
+    });
+    const hex = (rgba) =>
+      '#' +
+      rgba
+        .slice(0, 3)
+        .map((v) => v.toString(16).padStart(2, '0'))
+        .join('');
+
+    await eventually(
+      async () =>
+        (await page.evaluate(() => chrome.storage.local.get('applymeter.hotkeyMetricId')))[
+          'applymeter.hotkeyMetricId'
+        ] === 'interviews',
+      'quick metric not saved',
+    );
+    await eventually(
+      async () =>
+        hex(await page.evaluate(() => chrome.action.getBadgeBackgroundColor({}))) ===
+        expected.toLowerCase(),
+      'badge colour does not match the quick metric',
+    ).catch(async (error) => {
+      const got = await page.evaluate(() => chrome.action.getBadgeBackgroundColor({}));
+      const text = await page.evaluate(() => chrome.action.getBadgeText({}));
+      throw new Error(`${error.message}; got ${JSON.stringify(got)} text ${text}, want ${expected}`);
+    }
+    );
+    assert((await card.locator('.card__quick').count()) === 1, 'quick marker missing');
+  });
+
   await check('no console errors or CSP violations', async () => {
     assert(consoleErrors.length === 0, consoleErrors.join('\n'));
   });

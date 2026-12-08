@@ -58,6 +58,19 @@ export class ChromeStorage {
     return () => chrome.storage.onChanged.removeListener(handler);
   }
 
+  /** Calls `listener` with fresh quick action settings whenever one changes. */
+  watchQuickActions(listener: (settings: QuickActionSettings) => void): () => void {
+    const handler = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+      if (areaName === 'local' && QUICK_ACTION_STORAGE_KEYS.some((key) => key in changes)) {
+        void this.loadQuickActions().then(listener);
+      }
+    };
+
+    chrome.storage.onChanged.addListener(handler);
+
+    return () => chrome.storage.onChanged.removeListener(handler);
+  }
+
   async loadQuickActions(): Promise<QuickActionSettings> {
     const result = await chrome.storage.local.get(QUICK_ACTION_STORAGE_KEYS);
 

@@ -38,6 +38,7 @@
 }
 
 .card__icon {
+  position: relative;
   display: grid;
   flex-shrink: 0;
   place-items: center;
@@ -45,6 +46,23 @@
   height: 26px;
   border-radius: 8px;
   --icon-size: 16px;
+}
+
+// Marks the quick metric (toolbar click and keyboard shortcut).
+.card__quick {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: #f5b400;
+  color: #3a2a00;
+  --icon-stroke: 2.4;
+  --icon-tint: 0.6;
 }
 
 .card__name {

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   CdkDrag,
   CdkDragHandle,
@@ -9,6 +16,8 @@ import {
 
 import { PERIOD_LABELS, type Metric, type MetricData } from '../../dashboard.models';
 import { DashboardStore } from '../../dashboard.store';
+import { ChromeStorage } from '../../../persistence/chrome-storage';
+import { resolveQuickMetric } from '../../../persistence/storage-keys';
 import { Button } from '../../../ui/button/button';
 import { confirm } from '../../../ui/dialog/confirm-dialog';
 import { Dialog } from '../../../ui/dialog/dialog';
@@ -33,6 +42,37 @@ export class MetricGrid {
   readonly store = inject(DashboardStore);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
+  private readonly chromeStorage = inject(ChromeStorage);
+
+  /** Configured quick metric id (toolbar click and keyboard shortcut). */
+  private readonly hotkeyMetricId = signal<string | null>(null);
+
+  /** The metric the quick actions actually use (falls back like the worker). */
+  readonly quickMetricId = computed(
+    () => resolveQuickMetric(this.hotkeyMetricId(), this.store.metrics())?.id ?? null,
+  );
+
+  constructor() {
+    void this.chromeStorage
+      .loadQuickActions()
+      .then((settings) => this.hotkeyMetricId.set(settings.hotkeyMetricId))
+      .catch(() => undefined);
+    const stop = this.chromeStorage.watchQuickActions((settings) =>
+      this.hotkeyMetricId.set(settings.hotkeyMetricId),
+    );
+    inject(DestroyRef).onDestroy(stop);
+  }
+
+  async makeQuick(metric: Metric): Promise<void> {
+    this.hotkeyMetricId.set(metric.id);
+
+    try {
+      await this.chromeStorage.saveQuickAction('hotkeyMetricId', metric.id);
+      this.toasts.show(`“${metric.name}” is now the quick metric`, { tone: 'success' });
+    } catch {
+      this.toasts.show('Could not change the quick metric', { tone: 'danger' });
+    }
+  }
 
   readonly periodLabel = computed(() => PERIOD_LABELS[this.store.metricsPeriod()]);
 

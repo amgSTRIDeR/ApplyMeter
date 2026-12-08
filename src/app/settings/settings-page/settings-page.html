@@ -102,6 +102,7 @@
     <div class="row">
       <label class="row__text" for="badge-metric">
         <span class="row__label">Metric</span>
+        <span class="row__hint">The counter takes this metric's colour.</span>
       </label>
       <select
         id="badge-metric"
@@ -109,6 +110,9 @@
         [disabled]="quickActionsDisabled()"
         (change)="updateBadgeMetric($any($event.target).value)"
       >
+        <option [value]="followQuick" [selected]="badgeMetricId() === followQuick">
+          Quick metric ({{ quickMetricName() }})
+        </option>
         <option [value]="badgeHidden" [selected]="badgeMetricId() === badgeHidden">Hidden</option>
         @for (metric of store.metrics(); track metric.id) {
           <option [value]="metric.id" [selected]="metric.id === badgeMetricId()">

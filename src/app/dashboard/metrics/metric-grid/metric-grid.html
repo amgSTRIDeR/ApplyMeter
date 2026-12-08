@@ -18,6 +18,8 @@
           [shortcut]="shortcutFor(index)"
           (increment)="store.incrementMetric($event)"
           (decrement)="store.decrementMetric($event)"
+          [isQuick]="metric.id === quickMetricId()"
+          (makeQuick)="makeQuick($event)"
           (edit)="editMetric($event)"
           (remove)="deleteMetric($event)"
         >

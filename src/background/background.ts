@@ -78,7 +78,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
   const stateChange = changes[STORAGE_KEYS.state];
 
-  if (stateChange || changes[STORAGE_KEYS.badgeMetricId] || changes[STORAGE_KEYS.badgePeriod]) {
+  // The badge follows the quick metric unless it has its own.
+  if (
+    stateChange ||
+    changes[STORAGE_KEYS.badgeMetricId] ||
+    changes[STORAGE_KEYS.badgePeriod] ||
+    changes[STORAGE_KEYS.hotkeyMetricId]
+  ) {
     enqueue(updateBadge, 'badge could not be updated.');
   }
 
@@ -167,18 +173,20 @@ async function incrementMetric(metricId: MetricId): Promise<void> {
     } satisfies PersistedAppState,
   });
 
-  await flashBadge();
+  const metric = activeMetrics(state).find((item) => item.id === metricId);
+  await flashBadge(metric?.color ?? BADGE_COLOR);
 }
 
 /** Brief visual confirmation for increments made without the popup. */
-async function flashBadge(): Promise<void> {
-  const { badgeMetricId } = await loadQuickActions();
+async function flashBadge(color: string): Promise<void> {
+  const { badgeMetricId, hotkeyMetricId } = await loadQuickActions();
 
-  if (resolveBadgeMetric(badgeMetricId, activeMetrics(await loadState()))) {
+  if (resolveBadgeMetric(badgeMetricId, activeMetrics(await loadState()), hotkeyMetricId)) {
     return; // The counter itself changes, which is feedback enough.
   }
 
-  await chrome.action.setBadgeBackgroundColor({ color: '#1f9d63' });
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
   await chrome.action.setBadgeText({ text: '+1' });
   setTimeout(() => {
     enqueue(updateBadge, 'badge could not be reset.');
@@ -187,14 +195,20 @@ async function flashBadge(): Promise<void> {
 
 async function updateBadge(): Promise<void> {
   const [state, settings] = await Promise.all([loadState(), loadQuickActions()]);
-  const metric = resolveBadgeMetric(settings.badgeMetricId, activeMetrics(state));
+  const metric = resolveBadgeMetric(
+    settings.badgeMetricId,
+    activeMetrics(state),
+    settings.hotkeyMetricId,
+  );
   const text = metric
     ? formatBadgeText(
         buildMetricTotals([metric], state.events, settings.badgePeriod).get(metric.id) ?? 0,
       )
     : '';
 
-  await chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
+  // The counter takes the colour of the metric it counts.
+  await chrome.action.setBadgeBackgroundColor({ color: metric?.color ?? BADGE_COLOR });
+  await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
   await chrome.action.setBadgeText({ text });
 }
 

@@ -70,12 +70,23 @@ export function resolveQuickMetric(
   );
 }
 
-/** Resolves the badge metric; null means the badge is hidden. */
+/**
+ * Resolves the badge metric; null means the badge is hidden. Until a badge
+ * metric is chosen (or if it was deleted) the badge follows the quick metric.
+ */
 export function resolveBadgeMetric(
   configuredId: MetricId | null,
   activeMetrics: readonly Metric[],
+  quickMetricId: MetricId | null = null,
 ): Metric | null {
-  return configuredId === BADGE_HIDDEN ? null : resolveQuickMetric(configuredId, activeMetrics);
+  if (configuredId === BADGE_HIDDEN) {
+    return null;
+  }
+
+  return (
+    activeMetrics.find((metric) => metric.id === configuredId) ??
+    resolveQuickMetric(quickMetricId, activeMetrics)
+  );
 }
 
 export function formatBadgeText(total: number): string {

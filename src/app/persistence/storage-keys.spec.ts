@@ -36,6 +36,10 @@ describe('quick action settings', () => {
   it('hides the badge only when explicitly disabled', () => {
     expect(resolveBadgeMetric('none', DEFAULT_METRICS)).toBeNull();
     expect(resolveBadgeMetric(null, DEFAULT_METRICS)?.id).toBe('applications');
+    // Follows the quick metric until a badge metric is chosen.
+    expect(resolveBadgeMetric(null, DEFAULT_METRICS, 'offers')?.id).toBe('offers');
+    expect(resolveBadgeMetric('interviews', DEFAULT_METRICS, 'offers')?.id).toBe('interviews');
+    expect(resolveBadgeMetric('deleted', DEFAULT_METRICS, 'offers')?.id).toBe('offers');
   });
 
   it('formats badge text', () => {

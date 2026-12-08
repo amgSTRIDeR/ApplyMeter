@@ -27,6 +27,9 @@ import {
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
 
+/** Badge select value: show the quick metric (stored as null). */
+const FOLLOW_QUICK = '__quick';
+
 @Component({
   selector: 'app-settings-page',
   imports: [Button, Icon],
@@ -75,13 +78,29 @@ export class SettingsPage {
       '',
   );
 
+  /** Select value for the badge: a metric id, `BADGE_HIDDEN` or `FOLLOW_QUICK`. */
   readonly badgeMetricId = computed(() => {
     const settings = this.quickActions();
 
-    return settings
-      ? (resolveBadgeMetric(settings.badgeMetricId, this.store.metrics())?.id ?? BADGE_HIDDEN)
-      : '';
+    if (!settings) {
+      return '';
+    }
+    if (settings.badgeMetricId === BADGE_HIDDEN) {
+      return BADGE_HIDDEN;
+    }
+    return this.store.metrics().some((metric) => metric.id === settings.badgeMetricId)
+      ? settings.badgeMetricId!
+      : FOLLOW_QUICK;
   });
+
+  readonly followQuick = FOLLOW_QUICK;
+
+  /** Name of the metric the quick actions use, for the "Quick metric" option. */
+  readonly quickMetricName = computed(
+    () =>
+      resolveBadgeMetric(null, this.store.metrics(), this.quickActions()?.hotkeyMetricId ?? null)
+        ?.name ?? '',
+  );
 
   constructor() {
     void this.loadQuickActions();
@@ -140,7 +159,9 @@ export class SettingsPage {
   }
 
   updateBadgeMetric(metricId: string): void {
-    if (
+    if (metricId === FOLLOW_QUICK) {
+      void this.saveQuickAction('badgeMetricId', null);
+    } else if (
       metricId === BADGE_HIDDEN ||
       this.store.metrics().some((metric) => metric.id === metricId)
     ) {

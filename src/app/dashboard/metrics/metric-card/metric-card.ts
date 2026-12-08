@@ -29,6 +29,9 @@ export class MetricCard {
   readonly increment = output<MetricId>();
   readonly decrement = output<MetricId>();
   readonly edit = output<Metric>();
+  readonly makeQuick = output<Metric>();
+  /** Used by the toolbar click and the keyboard shortcut. */
+  readonly isQuick = input(false);
   readonly remove = output<Metric>();
 
   protected readonly sparkWidth = SPARK_WIDTH;
