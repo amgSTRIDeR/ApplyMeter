@@ -6,9 +6,11 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 600px;
+  // Same side padding as the dashboard; in a wide tab the column stops at
+  // 760px so a row's label and its control stay within one glance.
+  max-width: 792px;
   margin: 0 auto;
-  padding: 18px 16px 24px;
+  padding: 14px 16px 20px;
 }
 
 .settings__title {
@@ -191,4 +193,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+// Long hints stay at a readable line length however wide the row is.
+.row__hint {
+  max-width: 62ch;
 }
