@@ -11,6 +11,8 @@ export interface SegmentedOption<T extends string = string> {
   value: T;
   label: string;
   title?: string;
+  /** Accessible name when the visible label is a symbol. */
+  ariaLabel?: string;
 }
 
 /** Compact radio group rendered as a segmented control. */
@@ -24,6 +26,7 @@ export interface SegmentedOption<T extends string = string> {
         class="segmented__option"
         [attr.aria-checked]="option.value === value()"
         [attr.title]="option.title ?? null"
+        [attr.aria-label]="option.ariaLabel ?? null"
         [tabindex]="option.value === value() ? 0 : -1"
         [disabled]="disabled()"
         (click)="select(option.value)"

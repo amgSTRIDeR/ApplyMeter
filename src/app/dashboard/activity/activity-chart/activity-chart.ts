@@ -63,11 +63,12 @@ const weekDate = new Intl.DateTimeFormat(undefined, {
 });
 
 export const SCALE_OPTIONS: SegmentedOption<ChartScale>[] = [
-  { value: 'count', label: 'Count', title: 'Real numbers' },
+  { value: 'count', label: '#', title: 'Count: real numbers', ariaLabel: 'Count' },
   {
     value: 'relative',
-    label: 'Relative',
-    title: 'Each line scaled to its own peak (100% = busiest day or week)',
+    label: '%',
+    title: 'Relative: each line as % of its own peak',
+    ariaLabel: 'Relative to peak',
   },
 ];
 
@@ -148,8 +149,12 @@ export class ActivityChart implements OnDestroy {
   );
 
   readonly subtitle = computed(() => {
-    const unit = this.store.chartData().granularity === 'week' ? 'Per week' : 'Per day';
-    return this.store.chartScale() === 'relative' ? `${unit} · % of each line's peak` : unit;
+    const weekly = this.store.chartData().granularity === 'week';
+
+    if (this.store.chartScale() === 'relative') {
+      return `${weekly ? 'Weekly' : 'Daily'} · % of peak`;
+    }
+    return weekly ? 'Per week' : 'Per day';
   });
 
   constructor() {
