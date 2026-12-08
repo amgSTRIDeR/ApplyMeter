@@ -159,3 +159,9 @@
   vertical-align: -2px;
   color: #d99a00;
 }
+
+.deleted {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

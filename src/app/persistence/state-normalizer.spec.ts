@@ -128,3 +128,26 @@ describe('foldNegativeEvents', () => {
     expect(normalizeState(state).events).toEqual([ev('p1', 1, 1, 'applications')]);
   });
 });
+
+describe('archivedAt', () => {
+  it('keeps a valid deletion time for deleted metrics only', () => {
+    const state = createDefaultAppState();
+    state.metrics[3] = {
+      ...state.metrics[3],
+      archived: true,
+      archivedAt: '2026-12-01T10:00:00.000Z',
+    };
+    state.metrics[2] = {
+      ...state.metrics[2],
+      archived: false,
+      archivedAt: '2026-12-01T10:00:00.000Z',
+    };
+    state.metrics[1] = { ...state.metrics[1], archived: true, archivedAt: 'yesterday-ish' };
+
+    const metrics = normalizeState(state).metrics;
+
+    expect(metrics[3].archivedAt).toBe('2026-12-01T10:00:00.000Z');
+    expect('archivedAt' in metrics[2]).toBe(false);
+    expect('archivedAt' in metrics[1]).toBe(false);
+  });
+});

@@ -25,6 +25,7 @@ import {
   type ConversionId,
   type DashboardConfig,
   type DashboardPeriod,
+  type Metric,
   type MetricData,
   type MetricEvent,
   type MetricId,
@@ -57,6 +58,11 @@ export function latestPositiveEvent(
   }
 
   return latest;
+}
+
+function withoutArchivedAt(metric: Metric): Metric {
+  const { archivedAt: _, ...rest } = metric;
+  return rest;
 }
 
 @Injectable({
@@ -123,8 +129,12 @@ export class DashboardStore {
   readonly chartMarkers = computed(() => this.state().chartMarkers);
   readonly conversions = computed(() => this.state().conversions);
 
+  /** Deleted metrics, most recently deleted first (undated ones last). */
   readonly archivedMetrics = computed(() =>
-    this.state().metrics.filter((metric) => metric.archived),
+    this.state()
+      .metrics.filter((metric) => metric.archived)
+      .reverse()
+      .sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? '')),
   );
 
   /** Daily net changes over the last two weeks, for card sparklines. */
@@ -290,6 +300,8 @@ export class DashboardStore {
 
   /** Hides a metric; its history is kept, related conversions are removed. */
   archiveMetric(metricId: MetricId): void {
+    const deletedAt = new Date().toISOString();
+
     this.mutate((state) => {
       if (!hasActiveMetric(state, metricId)) {
         return null;
@@ -304,7 +316,7 @@ export class DashboardStore {
       return {
         ...state,
         metrics: state.metrics.map((metric) =>
-          metric.id === metricId ? { ...metric, archived: true } : metric,
+          metric.id === metricId ? { ...metric, archived: true, archivedAt: deletedAt } : metric,
         ),
         conversions,
         dashboardConfig: {
@@ -324,7 +336,7 @@ export class DashboardStore {
         ? {
             ...state,
             metrics: state.metrics.map((metric) =>
-              metric.id === metricId ? { ...metric, archived: false } : metric,
+              metric.id === metricId ? withoutArchivedAt({ ...metric, archived: false }) : metric,
             ),
             dashboardConfig: {
               ...state.dashboardConfig,

@@ -214,3 +214,29 @@ describe('DashboardStore conversion period', () => {
     expect(row().remainingUntilNext).toBe(2);
   });
 });
+
+describe('DashboardStore deleted metrics', () => {
+  it('records the deletion time, lists the latest first and clears it on restore', async () => {
+    const store = await createStore();
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    store.archiveMetric('offers');
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z'));
+    store.archiveMetric('interviews');
+    vi.useRealTimers();
+    await settle();
+
+    expect(store.archivedMetrics().map((metric) => [metric.id, metric.archivedAt])).toEqual([
+      ['interviews', '2026-12-02T10:00:00.000Z'],
+      ['offers', '2026-12-01T10:00:00.000Z'],
+    ]);
+
+    store.restoreMetric('interviews');
+    await settle();
+
+    const restored = (await readStored()).metrics.find((metric) => metric.id === 'interviews')!;
+    expect(restored.archived).toBe(false);
+    expect('archivedAt' in restored).toBe(false);
+  });
+});

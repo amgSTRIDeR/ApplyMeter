@@ -119,7 +119,18 @@ export function normalizeState(raw: unknown): PersistedAppState {
     return defaults;
   }
 
-  const metrics = uniqueById(raw['metrics'].filter(isMetric));
+  const metrics = uniqueById(raw['metrics'].filter(isMetric)).map(
+    ({ id, name, icon, color, archived, archivedAt }): Metric => ({
+      id,
+      name,
+      icon,
+      color,
+      archived,
+      ...(archived && typeof archivedAt === 'string' && !Number.isNaN(Date.parse(archivedAt))
+        ? { archivedAt }
+        : {}),
+    }),
+  );
   const metricIds = new Set(metrics.map((metric) => metric.id));
   const activeIds = new Set(
     metrics.filter((metric) => !metric.archived).map((metric) => metric.id),

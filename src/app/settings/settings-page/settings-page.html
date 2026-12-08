@@ -174,7 +174,14 @@
           <div class="row__text row__text--inline">
             <span class="dot" [style.background]="metric.color"></span>
             <app-icon [name]="metric.icon" [size]="16" />
-            <span class="row__label">{{ metric.name }}</span>
+            <span class="deleted">
+              <span class="row__label">{{ metric.name }}</span>
+              @if (metric.archivedAt) {
+                <time class="row__hint" [attr.datetime]="metric.archivedAt">
+                  Deleted {{ formatDeleted(metric.archivedAt) }}
+                </time>
+              }
+            </span>
           </div>
           <button
             appButton="secondary"

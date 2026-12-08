@@ -28,6 +28,11 @@ import {
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
 
+const deletedFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
 /** Badge select value: show the quick metric (stored as null). */
 const FOLLOW_QUICK = '__quick';
 
@@ -240,6 +245,11 @@ export class SettingsPage {
     } finally {
       this.isImporting.set(false);
     }
+  }
+
+  /** "Dec 8, 2026, 14:32" in the user's locale. */
+  formatDeleted(iso: string): string {
+    return deletedFormat.format(new Date(iso));
   }
 
   restoreMetric(metricId: string, name: string): void {

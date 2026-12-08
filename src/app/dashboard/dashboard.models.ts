@@ -8,6 +8,8 @@ export interface Metric {
   icon: string;
   color: string;
   archived: boolean;
+  /** When the metric was deleted (ISO); absent for active or older data. */
+  archivedAt?: string;
 }
 
 export type MetricData = Pick<Metric, 'name' | 'icon' | 'color'>;
