@@ -1,14 +1,16 @@
 {
   "name": "applymeter",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --host 0.0.0.0",
-    "build": "ng build && node scripts/build-background.mjs",
+    "build": "ng build && node scripts/build-background.mjs && node scripts/postbuild.mjs",
     "build:background": "node scripts/build-background.mjs",
     "watch": "node scripts/watch.mjs",
     "test": "ng test",
-    "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"scripts/**/*.mjs\""
+    "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"scripts/**/*.mjs\"",
+    "package": "npm run build && node scripts/package.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.8",
@@ -31,6 +33,7 @@
     "@types/chrome": "0.3.5",
     "esbuild": "0.28.2",
     "jsdom": "30.1.2",
+    "playwright": "^1.65.2",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "vitest": "5.0.4"

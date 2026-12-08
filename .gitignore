@@ -109,3 +109,6 @@ coverage/
 *.njsproj
 *.sln
 *.sw?
+
+# Packed extension archives
+/release

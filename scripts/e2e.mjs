@@ -1,0 +1,173 @@
+// End-to-end check of the built extension in real Chromium.
+//   npm run build && npm run e2e
+// Requires: npx playwright install chromium
+import { chromium } from 'playwright';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const extensionPath = fileURLToPath(new URL('../dist/applymeter/browser', import.meta.url));
+const profile = mkdtempSync(join(tmpdir(), 'applymeter-e2e-'));
+const problems = [];
+let passed = 0;
+
+async function check(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✔ ${name}`);
+  } catch (error) {
+    problems.push(name);
+    console.log(`  ✘ ${name}\n    ${error.message}`);
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function eventually(fn, message, timeout = 3000) {
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < timeout) {
+    last = await fn();
+    if (last) return last;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`${message} (last value: ${JSON.stringify(last)})`);
+}
+
+const context = await chromium.launchPersistentContext(profile, {
+  channel: 'chromium',
+  headless: true,
+  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+});
+
+try {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const extensionId = new URL(worker.url()).host;
+  const sw = (fn, arg) => worker.evaluate(fn, arg);
+  const consoleErrors = [];
+
+  const page = await context.newPage();
+  page.on('pageerror', (error) => consoleErrors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()));
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.goto(`chrome-extension://${extensionId}/index.html`);
+
+  console.log(`ApplyMeter e2e (extension ${extensionId})`);
+
+  await check('popup renders the default metrics', async () => {
+    await page.waitForSelector('app-metric-card');
+    assert((await page.locator('app-metric-card').count()) === 4, 'expected 4 metric cards');
+  });
+
+  await check('clicking "Add one" stores an event and updates the badge', async () => {
+    await page.click('[aria-label="Increase Applications"]');
+    await eventually(
+      () =>
+        sw(
+          async () =>
+            (await chrome.storage.local.get('applymeter.state'))['applymeter.state']?.events.length,
+        ),
+      'event was not stored',
+    );
+    await eventually(
+      async () => (await sw(() => chrome.action.getBadgeText({}))) === '1',
+      'badge did not show 1',
+    );
+  });
+
+  await check('digit key 2 increments the second metric', async () => {
+    await page.locator('body').press('2');
+    await eventually(
+      async () =>
+        (
+          await page.locator('app-metric-card').nth(1).locator('.card__value').textContent()
+        ).trim() === '1',
+      'Interviews card did not show 1',
+    );
+  });
+
+  await check('changes made by the background worker appear in the open popup', async () => {
+    await sw(async () => {
+      const key = 'applymeter.state';
+      const state = (await chrome.storage.local.get(key))[key];
+      state.events.push({
+        id: 'from-worker',
+        metricId: 'offers',
+        delta: 1,
+        createdAt: new Date().toISOString(),
+      });
+      await chrome.storage.local.set({ [key]: state });
+    });
+    await eventually(
+      async () =>
+        (
+          await page.locator('app-metric-card').nth(2).locator('.card__value').textContent()
+        ).trim() === '1',
+      'Offers card did not update',
+    );
+    // A popup change afterwards must keep the worker's event.
+    await page.click('[aria-label="Increase Applications"]');
+    await eventually(
+      () =>
+        sw(async () => {
+          const events = (await chrome.storage.local.get('applymeter.state'))['applymeter.state']
+            .events;
+          return events.some((e) => e.id === 'from-worker') && events.length === 4;
+        }),
+      'worker event was lost',
+    );
+  });
+
+  await check('settings show the Chrome keyboard shortcut', async () => {
+    await page.click('[aria-label="Settings"]');
+    await page.waitForSelector('.keys kbd');
+    const keys = await page.locator('.keys kbd').allTextContents();
+    assert(keys.join('+').length > 0, 'no shortcut keys shown');
+  });
+
+  await check('toolbar action setting switches the popup off and on', async () => {
+    await page.selectOption('#toolbar-action', 'increment-metric');
+    await eventually(
+      async () => (await sw(() => chrome.action.getPopup({}))) === '',
+      'popup was not disabled',
+    );
+    await page.selectOption('#toolbar-action', 'open-widget');
+    await eventually(
+      async () => (await sw(() => chrome.action.getPopup({}))).endsWith('/index.html'),
+      'popup was not restored',
+    );
+  });
+
+  await check('hiding the toolbar counter clears the badge', async () => {
+    await page.selectOption('#badge-metric', 'none');
+    await eventually(
+      async () => (await sw(() => chrome.action.getBadgeText({}))) === '',
+      'badge not cleared',
+    );
+  });
+
+  await check('dialogs open and close (native <dialog>)', async () => {
+    await page.click('text=Dashboard');
+    await page.click('button:has-text("Metric")');
+    await page.waitForSelector('dialog[open]');
+    await page.keyboard.press('Escape');
+    await eventually(
+      async () => (await page.locator('dialog').count()) === 0,
+      'dialog did not close',
+    );
+  });
+
+  await check('no console errors or CSP violations', async () => {
+    assert(consoleErrors.length === 0, consoleErrors.join('\n'));
+  });
+} finally {
+  await context.close();
+  rmSync(profile, { recursive: true, force: true });
+}
+
+console.log(`\n${passed} passed, ${problems.length} failed`);
+process.exit(problems.length ? 1 : 0);

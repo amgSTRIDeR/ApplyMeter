@@ -1,8 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "ApplyMeter",
-  "version": "0.1.0",
-  "description": "Track job applications, interviews, offers and conversion metrics.",
+  "name": "ApplyMeter \u2014 Job Search Tracker",
+  "short_name": "ApplyMeter",
+  "version": "1.0.0",
+  "description": "Count job applications, interviews and offers in one click. See your activity and conversion rates. Private, offline, no account.",
+  "minimum_chrome_version": "129",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -17,13 +19,16 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+  },
   "commands": {
     "increment-applications": {
       "suggested_key": {
         "default": "Ctrl+Shift+Y",
         "mac": "MacCtrl+Shift+Y"
       },
-      "description": "Increase the selected metric"
+      "description": "Add one to the quick metric"
     }
   },
   "action": {

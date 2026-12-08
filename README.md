@@ -61,7 +61,6 @@ The first version of ApplyMeter does not require a backend.
 
 * Custom categories
 * Configurable statistics periods
-* Data export/import
 * Additional browser support
 * Optional cloud sync
 
@@ -117,9 +116,20 @@ Code in `dashboard/*.ts` (non-component files) and `persistence/storage-keys.ts`
 `persistence/state-normalizer.ts` is shared with the service worker and must not
 import Angular.
 
+## Release
+
+```bash
+npm run package   # build + release/applymeter-<version>.zip
+npm run e2e       # check the built extension in real Chromium
+```
+
+Store texts, permission justifications and the release checklist are in
+[`store/listing.md`](store/listing.md); the privacy policy is
+[`PRIVACY.md`](PRIVACY.md).
+
 ## Status
 
-🚧 ApplyMeter is currently in development.
+Version 1.0.0 — ready for the Chrome Web Store.
 
 ## License
 
