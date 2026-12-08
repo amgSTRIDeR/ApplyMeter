@@ -57,11 +57,4 @@
   width: 52px;
   height: 52px;
   border-radius: 16px;
-  background: var(--accent-soft);
-  color: var(--accent);
-
-  &--done {
-    background: var(--success-soft);
-    color: var(--success);
-  }
 }

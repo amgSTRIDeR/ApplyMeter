@@ -29,7 +29,7 @@
           (dblclick)="selectedId.set(template.id); apply()"
           (keydown)="onKeydown($event, index)"
         >
-          <span class="template__icon" [style.--tint]="template.metrics[0].color">
+          <span class="template__icon app-tile" [style.--tile]="template.metrics[0].color">
             <app-icon [name]="template.icon" />
           </span>
 

@@ -6,12 +6,14 @@
   (drop)="onDrop($event)"
 >
   @if (status() === 'done') {
-    <span class="import__icon import__icon--done"><app-icon name="check" [size]="26" /></span>
+    <span class="import__icon import__icon--done app-tile" style="--tile: var(--success)"
+      ><app-icon name="check" [size]="26"
+    /></span>
     <h1>Backup imported</h1>
     <p>Your data has been restored. This window will close.</p>
     <button appButton="secondary" type="button" (click)="close()">Close</button>
   } @else {
-    <span class="import__icon"><app-icon name="upload" [size]="24" /></span>
+    <span class="import__icon app-tile"><app-icon name="upload" [size]="24" /></span>
     <h1>Import backup</h1>
     <p>
       Choose an ApplyMeter <code>.json</code> backup, or drop it here. You will be asked to confirm

@@ -11,10 +11,41 @@
     height: 100%;
     fill: none;
     stroke: currentColor;
-    stroke-width: var(--icon-stroke, 1.8);
+    stroke-width: var(--icon-stroke, 1.9);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+
+  // Duotone, after the app icon: soft tinted shapes under the outlines,
+  // solid dots.
+  .icon__tint {
+    fill: currentColor;
+    fill-opacity: var(--icon-tint, 0.2);
+    stroke: none;
+  }
+
+  .icon__dot {
+    fill: currentColor;
+  }
+}
+
+// Icon tile in the style of the app icon: a glossy gradient of --tile with
+// a white duotone glyph.
+.app-tile {
+  --tile: var(--accent);
+  --icon-tint: 0.3;
+  background:
+    radial-gradient(110% 80% at 25% 0%, rgb(255 255 255 / 28%), transparent 60%),
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--tile) 82%, #fff),
+      var(--tile) 50%,
+      color-mix(in srgb, var(--tile) 78%, #000)
+    );
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 25%),
+    0 2px 6px color-mix(in srgb, var(--tile) 30%, transparent);
 }
 
 // ---------------------------------------------------------------- buttons

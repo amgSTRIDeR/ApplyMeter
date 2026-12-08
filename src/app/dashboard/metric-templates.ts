@@ -44,9 +44,9 @@ export const METRIC_TEMPLATES: MetricTemplate[] = [
     icon: 'phone',
     metrics: [
       { key: 'calls', name: 'Calls', icon: 'phone', color: '#4f7cff' },
-      { key: 'meetings', name: 'Meetings', icon: 'calendar', color: '#0ea5b7' },
-      { key: 'proposals', name: 'Proposals', icon: 'document', color: '#d49b28' },
-      { key: 'deals', name: 'Deals won', icon: 'trophy', color: '#27a36a' },
+      { key: 'meetings', name: 'Meetings', icon: 'video', color: '#0ea5b7' },
+      { key: 'proposals', name: 'Proposals', icon: 'presentation', color: '#d49b28' },
+      { key: 'deals', name: 'Deals won', icon: 'dollar', color: '#27a36a' },
     ],
     conversions: [
       ['calls', 'meetings'],
@@ -62,7 +62,7 @@ export const METRIC_TEMPLATES: MetricTemplate[] = [
     icon: 'code',
     metrics: [
       { key: 'bids', name: 'Proposals sent', icon: 'send', color: '#7657e8' },
-      { key: 'replies', name: 'Client replies', icon: 'message', color: '#4f7cff' },
+      { key: 'replies', name: 'Client replies', icon: 'inbox', color: '#4f7cff' },
       { key: 'contracts', name: 'Contracts', icon: 'work', color: '#27a36a' },
     ],
     conversions: [
@@ -75,10 +75,10 @@ export const METRIC_TEMPLATES: MetricTemplate[] = [
     id: 'content',
     name: 'Content',
     description: 'Publishing and the audience it brings.',
-    icon: 'message',
+    icon: 'megaphone',
     metrics: [
-      { key: 'posts', name: 'Posts published', icon: 'document', color: '#de4f97' },
-      { key: 'followers', name: 'New followers', icon: 'groups', color: '#4f7cff' },
+      { key: 'posts', name: 'Posts published', icon: 'megaphone', color: '#de4f97' },
+      { key: 'followers', name: 'New followers', icon: 'user-plus', color: '#4f7cff' },
       { key: 'leads', name: 'Leads', icon: 'target', color: '#27a36a' },
     ],
     conversions: [
@@ -91,11 +91,11 @@ export const METRIC_TEMPLATES: MetricTemplate[] = [
     id: 'habits',
     name: 'Habits & learning',
     description: 'Small daily wins that add up.',
-    icon: 'bolt',
+    icon: 'flame',
     metrics: [
-      { key: 'workouts', name: 'Workouts', icon: 'bolt', color: '#ea7a2e' },
-      { key: 'lessons', name: 'Lessons', icon: 'star', color: '#7657e8' },
-      { key: 'reading', name: 'Pages read', icon: 'bookmark', color: '#0ea5b7' },
+      { key: 'workouts', name: 'Workouts', icon: 'dumbbell', color: '#ea7a2e' },
+      { key: 'lessons', name: 'Lessons', icon: 'graduation', color: '#7657e8' },
+      { key: 'reading', name: 'Pages read', icon: 'book', color: '#0ea5b7' },
       { key: 'meditation', name: 'Meditation', icon: 'heart', color: '#de4f97' },
     ],
     conversions: [],

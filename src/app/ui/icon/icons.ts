@@ -11,7 +11,7 @@ const r2 = (value: number) => Math.round(value * 100) / 100;
 
 /** Circle as a path: centre (cx, cy), radius r. */
 function circle(cx: number, cy: number, r: number): string {
-  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`;
+  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0z`;
 }
 
 /** Small solid-looking dot (a stroked circle of radius 0.9). */
@@ -77,7 +77,7 @@ export const ICONS = {
   trash: [
     'M4 7h16',
     'M9.5 3.5h5',
-    'M6 7l.9 12.2A2 2 0 0 0 8.9 21h6.2a2 2 0 0 0 2-1.8L18 7',
+    'M6 7l.9 12.2A2 2 0 0 0 8.9 21h6.2a2 2 0 0 0 2-1.8L18 7z',
     'M10 11v6',
     'M14 11v6',
   ],
@@ -98,7 +98,7 @@ export const ICONS = {
     dot(17, 10),
     'M8.5 14h7',
   ],
-  flag: ['M5.5 21V4', 'M5.5 4.5h11.5l-2.5 4 2.5 4H5.5'],
+  flag: ['M5.5 21V4', 'M5.5 4.5h11.5l-2.5 4 2.5 4H5.5z'],
   alert: [
     'M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13.3A2 2 0 0 1 19.6 20.5H4.4a2 2 0 0 1-1.7-3z',
     'M12 9.5v4.5',
@@ -120,7 +120,7 @@ export const ICONS = {
   ],
   moon: ['M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'],
   monitor: [rect(3, 4, 18, 12.5, 2), 'M8.5 20.5h7', 'M12 16.5v4'],
-  archive: [rect(3, 4, 18, 5, 1.5), 'M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9', 'M10 13h4'],
+  archive: [rect(3, 4, 18, 5, 1.5), 'M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z', 'M10 13h4'],
   lock: [rect(4.5, 10.5, 15, 10.5, 2.5), 'M8 10.5V7.5a4 4 0 0 1 8 0v3'],
 
   // ---------------------------------------------------------------- metrics
@@ -185,6 +185,104 @@ export const ICONS = {
   ],
   clock: [circle(12, 12, 9), 'M12 7v5l3.5 2'],
   bookmark: ['M6.5 3.5h11V21L12 17l-5.5 4z'],
+
+  // ------------------------------------------------- metrics: job search
+  search: [circle(10.5, 10.5, 6.5), 'M15.5 15.5l5 5'],
+  building: [
+    'M4.5 21V5.5A1.5 1.5 0 0 1 6 4h8a1.5 1.5 0 0 1 1.5 1.5V21z',
+    'M15.5 10h3a1.5 1.5 0 0 1 1.5 1.5V21h-4.5z',
+    'M3 21h18',
+    dot(8.5, 8),
+    dot(11.5, 8),
+    dot(8.5, 11.5),
+    dot(11.5, 11.5),
+    'M8.8 21v-4h2.4v4',
+  ],
+  video: [rect(2.5, 6, 13, 12, 2.5), 'M15.5 10.5l5-3v9l-5-3z'],
+  'user-plus': [circle(9, 8, 3.5), 'M2.5 20a6.5 6.5 0 0 1 13 0z', 'M19 8v6', 'M16 11h6'],
+  link: [
+    'M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1',
+    'M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1',
+  ],
+
+  // ------------------------------------------- metrics: sales, freelance
+  dollar: [
+    circle(12, 12, 9),
+    'M14.8 9.3c-.5-1-1.5-1.6-2.8-1.6-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.5 5.8 4.4 0 1.3-1.2 2.1-2.9 2.1-1.4 0-2.5-.6-3-1.6',
+    'M12 6v1.7',
+    'M12 16.3V18',
+  ],
+  cart: [
+    'M3 4h2.2l.9 3.5',
+    'M6.1 7.5h13.4l-2 7.5H7.6z',
+    circle(9, 19.3, 1.4),
+    circle(16.5, 19.3, 1.4),
+  ],
+  gift: [
+    rect(3.5, 8, 17, 4.5, 1.5),
+    'M5 12.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5z',
+    'M12 8v13',
+    'M12 8C10.5 5 7 4.5 7 6.5S10 8 12 8',
+    'M12 8c1.5-3 5-3.5 5-1.5S14 8 12 8',
+  ],
+  presentation: [
+    rect(3, 4, 18, 11.5, 1.5),
+    'M12 15.5V20',
+    'M8.5 20.5h7',
+    'M7.5 11.5l3-3 2.5 2 3.5-3.5',
+  ],
+  inbox: [
+    'M3.5 13.5l2.6-7.8A2 2 0 0 1 8 4.5h8a2 2 0 0 1 1.9 1.2l2.6 7.8',
+    'M3.5 13.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4.5h-5l-1.2 2.2h-4.6L8.5 13.5z',
+  ],
+
+  // ----------------------------------------------------- metrics: content
+  megaphone: [
+    'M4 9.5h3.5L16 5v14l-8.5-4.5H4z',
+    'M7.5 9.5v5',
+    'M8 14.5l1.2 5',
+    'M19.5 9.5a3 3 0 0 1 0 5',
+  ],
+  mic: [rect(9, 3, 6, 11, 3), 'M5.5 11a6.5 6.5 0 0 0 13 0', 'M12 17.5V21', 'M8.5 21h7'],
+  camera: [
+    'M3 8.5a2 2 0 0 1 2-2h2.2L8.8 4h6.4l1.6 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+    circle(12, 13, 3.5),
+  ],
+  globe: [
+    circle(12, 12, 9),
+    'M3 12h18',
+    'M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z',
+  ],
+
+  // ------------------------------------------- metrics: learning, habits
+  book: [
+    'M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5z',
+    'M12 6.5c2-1.5 5-2 8.5-1.5v13.5c-3.5-.5-6.5 0-8.5 1.5z',
+  ],
+  graduation: [
+    'M12 4.5L2.5 9.5l9.5 5 9.5-5z',
+    'M6.5 11.6V16c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-4.4',
+    'M21.5 9.5v5',
+  ],
+  dumbbell: [
+    rect(2.5, 9, 3, 6, 1),
+    rect(5.5, 7, 3, 10, 1),
+    rect(15.5, 7, 3, 10, 1),
+    rect(18.5, 9, 3, 6, 1),
+    'M8.5 12h7',
+  ],
+  flame: [
+    'M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.6 2.6-5.4 3.6-8.8 2.4 1.3 3.2 3.4 3.2 4.9 1-.6 1.7-1.7 1.9-3 2.4 1.9 4.3 4.3 4.3 7.1 0 3.4-2.6 6-6.5 6z',
+    'M12 21.5c-1.7 0-2.8-1.1-2.8-2.7 0-1.7 1.4-2.6 2.8-4.3 1.4 1.7 2.8 2.6 2.8 4.3 0 1.6-1.1 2.7-2.8 2.7z',
+  ],
+  lightbulb: ['M9 17.5c0-2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.5-3 7.5z', 'M9.5 21h5'],
+  rocket: [
+    'M12 2.5c3.5 2.5 5 6 5 10l-2 3.5H9l-2-3.5c0-4 1.5-7.5 5-10z',
+    circle(12, 9.5, 1.8),
+    'M7 12.5L4.5 15v3.5L8 16',
+    'M17 12.5l2.5 2.5v3.5L16 16',
+    'M10.5 19.5l1.5 2 1.5-2',
+  ],
 } satisfies Record<string, string[]>;
 
 export type IconName = keyof typeof ICONS;
@@ -210,6 +308,26 @@ export const METRIC_ICONS: { name: IconName | 'close'; label: string }[] = [
   { name: 'bolt', label: 'Quick win' },
   { name: 'coffee', label: 'Networking' },
   { name: 'clock', label: 'Follow-up' },
+  { name: 'search', label: 'Job search' },
+  { name: 'building', label: 'Company' },
+  { name: 'video', label: 'Video call' },
+  { name: 'user-plus', label: 'New contact' },
+  { name: 'link', label: 'Referral' },
+  { name: 'dollar', label: 'Revenue' },
+  { name: 'cart', label: 'Order' },
+  { name: 'gift', label: 'Bonus' },
+  { name: 'presentation', label: 'Demo' },
+  { name: 'inbox', label: 'Lead' },
+  { name: 'megaphone', label: 'Post' },
+  { name: 'mic', label: 'Talk' },
+  { name: 'camera', label: 'Photo or video' },
+  { name: 'globe', label: 'Website' },
+  { name: 'book', label: 'Reading' },
+  { name: 'graduation', label: 'Course' },
+  { name: 'dumbbell', label: 'Workout' },
+  { name: 'flame', label: 'Streak' },
+  { name: 'lightbulb', label: 'Idea' },
+  { name: 'rocket', label: 'Launch' },
   { name: 'chart', label: 'Other' },
 ];
 
@@ -217,6 +335,26 @@ export const METRIC_ICONS: { name: IconName | 'close'; label: string }[] = [
 const ICON_ALIASES: Record<string, IconName> = {
   close: 'close_circle',
 };
+
+export type IconLayer = 'tint' | 'line' | 'dot';
+
+/** Dots are circles of radius 0.9 (see `dot`). */
+const DOT = /a0\.9 0\.9 /;
+
+/**
+ * Duotone layers, in drawing order: every closed shape gets a soft tint
+ * under its outline, dots are solid, everything else is a plain line.
+ */
+export function iconLayers(paths: readonly string[]): { d: string; layer: IconLayer }[] {
+  const tints = paths
+    .filter((d) => /z\s*$/i.test(d) && !DOT.test(d))
+    .map((d) => ({ d, layer: 'tint' as const }));
+  const strokes = paths.map((d) => ({
+    d,
+    layer: DOT.test(d) ? ('dot' as const) : ('line' as const),
+  }));
+  return [...tints, ...strokes];
+}
 
 export function resolveIcon(name: string): string[] {
   const key = (ICON_ALIASES[name] ?? name) as IconName;

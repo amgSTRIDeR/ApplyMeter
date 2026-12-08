@@ -1,6 +1,8 @@
 <article class="card" [style.--metric]="metric().color">
   <div class="card__top">
-    <span class="card__icon"><app-icon [name]="metric().icon" /></span>
+    <span class="card__icon app-tile" [style.--tile]="metric().color"
+      ><app-icon [name]="metric().icon"
+    /></span>
     <span class="card__name" [title]="metric().name">{{ metric().name }}</span>
 
     <span class="card__tools">

@@ -38,7 +38,9 @@ export interface MetricEditorData {
 
       <div class="dialog__body">
         <div class="preview" [style.--metric]="color()">
-          <span class="preview__icon"><app-icon [name]="icon()" /></span>
+          <span class="preview__icon app-tile" [style.--tile]="color()"
+            ><app-icon [name]="icon()"
+          /></span>
           <span class="preview__name">{{ name().trim() || 'Metric name' }}</span>
         </div>
 
@@ -106,8 +108,6 @@ export interface MetricEditorData {
       width: 30px;
       height: 30px;
       border-radius: 9px;
-      background: var(--metric);
-      color: #fff;
       --icon-size: 17px;
     }
 

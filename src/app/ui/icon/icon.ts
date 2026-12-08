@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { resolveIcon } from './icons';
+import { iconLayers, resolveIcon } from './icons';
 
 /**
  * Renders an icon from the ApplyMeter set. Size and stroke follow the
@@ -11,8 +11,8 @@ import { resolveIcon } from './icons';
   selector: 'app-icon',
   template: `
     <svg viewBox="0 0 24 24" focusable="false">
-      @for (d of paths(); track $index) {
-        <path [attr.d]="d" />
+      @for (path of layers(); track $index) {
+        <path [attr.d]="path.d" [attr.class]="'icon__' + path.layer" />
       }
     </svg>
   `,
@@ -30,5 +30,5 @@ export class Icon {
   readonly size = input<number>();
   readonly label = input<string>();
 
-  protected readonly paths = computed(() => resolveIcon(this.name()));
+  protected readonly layers = computed(() => iconLayers(resolveIcon(this.name())));
 }
