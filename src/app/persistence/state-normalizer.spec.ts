@@ -1,5 +1,5 @@
 import { createDefaultAppState } from '../dashboard/dashboard.defaults';
-import { normalizeState, parseBackup } from './state-normalizer';
+import { foldNegativeEvents, normalizeState, parseBackup } from './state-normalizer';
 
 describe('normalizeState', () => {
   it('returns defaults for missing or malformed data', () => {
@@ -96,5 +96,35 @@ describe('chart scale setting', () => {
     backup['dashboardConfig'].chartScale = 'log';
 
     expect(parseBackup(backup).ok).toBe(false);
+  });
+});
+
+describe('foldNegativeEvents', () => {
+  const ev = (id: string, delta: number, day: number, metricId = 'a') => ({
+    id,
+    metricId,
+    delta,
+    createdAt: `2026-12-0${day}T10:00:00.000Z`,
+  });
+
+  it('cancels the latest earlier positives of the same metric', () => {
+    expect(
+      foldNegativeEvents([ev('p1', 1, 1), ev('p2', 2, 2), ev('other', 1, 3, 'b'), ev('n1', -1, 4)]),
+    ).toEqual([ev('p1', 1, 1), ev('p2', 1, 2), ev('other', 1, 3, 'b')]);
+  });
+
+  it('drops negatives with nothing before them and never goes below zero', () => {
+    expect(foldNegativeEvents([ev('n0', -1, 1), ev('p1', 1, 2), ev('n1', -3, 3)])).toEqual([]);
+  });
+
+  it('applies when loading stored state', () => {
+    const state = createDefaultAppState();
+    state.events.push(
+      ev('p1', 1, 1, 'applications'),
+      ev('p2', 1, 2, 'applications'),
+      ev('n1', -1, 3, 'applications'),
+    );
+
+    expect(normalizeState(state).events).toEqual([ev('p1', 1, 1, 'applications')]);
   });
 });

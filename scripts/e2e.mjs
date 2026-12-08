@@ -252,6 +252,38 @@ try {
     await page.goto(`chrome-extension://${extensionId}/index.html`);
   });
 
+  await check("minus removes yesterday's event and folds legacy -1 events", async () => {
+    const key = 'applymeter.state';
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+    await page.evaluate(
+      async ({ k, at }) => {
+        const state = (await chrome.storage.local.get(k))[k];
+        state.dashboardConfig.metricsPeriod = 'all';
+        state.events = [
+          { id: 'y1', metricId: 'applications', delta: 1, createdAt: at },
+          { id: 'y2', metricId: 'applications', delta: 1, createdAt: at },
+          { id: 'y3', metricId: 'applications', delta: 1, createdAt: at },
+          {
+            id: 'legacy',
+            metricId: 'applications',
+            delta: -1,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+        await chrome.storage.local.set({ [k]: state });
+      },
+      { k: key, at: yesterday },
+    );
+    await page.reload();
+    await page.click('[aria-label="Decrease Applications"]');
+
+    const events = () =>
+      page.evaluate(async (k) => (await chrome.storage.local.get(k))[k].events, key);
+    await eventually(async () => (await events()).length === 1, 'expected one event left');
+    const [left] = await events();
+    assert(left.id === 'y1' && left.delta === 1, `left: ${JSON.stringify(left)}`);
+  });
+
   await check('no console errors or CSP violations', async () => {
     assert(consoleErrors.length === 0, consoleErrors.join('\n'));
   });

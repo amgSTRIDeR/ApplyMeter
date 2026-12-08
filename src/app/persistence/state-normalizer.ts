@@ -125,10 +125,12 @@ export function normalizeState(raw: unknown): PersistedAppState {
     metrics.filter((metric) => !metric.archived).map((metric) => metric.id),
   );
 
-  const events = uniqueById(
-    (Array.isArray(raw['events']) ? raw['events'] : [])
-      .filter(isMetricEvent)
-      .filter((event) => metricIds.has(event.metricId)),
+  const events = foldNegativeEvents(
+    uniqueById(
+      (Array.isArray(raw['events']) ? raw['events'] : [])
+        .filter(isMetricEvent)
+        .filter((event) => metricIds.has(event.metricId)),
+    ),
   );
 
   const chartMarkers: ChartMarker[] = uniqueById(
@@ -295,6 +297,57 @@ export function parseBackup(
   }
 
   return { ok: true, state: normalizeState(value) };
+}
+
+/**
+ * Earlier versions recorded "minus" as a -1 event, which showed up as
+ * negative days on the chart. Each negative event now cancels the latest
+ * positive events of the same metric before it (as the minus button does
+ * today); a negative with nothing left to cancel is dropped. Events keep
+ * their order, and data without negative events is returned unchanged.
+ */
+export function foldNegativeEvents(events: MetricEvent[]): MetricEvent[] {
+  if (!events.some((event) => event.delta < 0)) {
+    return events;
+  }
+
+  const remaining = new Map(events.map((event) => [event.id, event.delta]));
+  const positivesByMetric = new Map<string, MetricEvent[]>();
+  const chronological = events
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => a.event.createdAt.localeCompare(b.event.createdAt) || a.index - b.index);
+
+  for (const { event } of chronological) {
+    const stack = positivesByMetric.get(event.metricId) ?? [];
+    positivesByMetric.set(event.metricId, stack);
+
+    if (event.delta > 0) {
+      stack.push(event);
+      continue;
+    }
+
+    let debt = -event.delta;
+    remaining.set(event.id, 0);
+
+    while (debt > 0 && stack.length) {
+      const top = stack[stack.length - 1];
+      const take = Math.min(debt, remaining.get(top.id)!);
+      remaining.set(top.id, remaining.get(top.id)! - take);
+      debt -= take;
+
+      if (remaining.get(top.id) === 0) {
+        stack.pop();
+      }
+    }
+  }
+
+  return events
+    .filter((event) => remaining.get(event.id)! > 0)
+    .map((event) =>
+      remaining.get(event.id) === event.delta
+        ? event
+        : { ...event, delta: remaining.get(event.id)! },
+    );
 }
 
 function hasDuplicateIds(items: readonly { id: string }[]): boolean {
