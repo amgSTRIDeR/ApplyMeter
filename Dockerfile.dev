@@ -10,4 +10,13 @@ RUN apt-get update \
 
 RUN mkdir -p /root/.copilot
 
+# Claude Code CLI (native installer, no Node.js needed). Installs to
+# /root/.local/bin; config lives in $CLAUDE_CONFIG_DIR (a named volume in
+# docker-compose.dev.yml) so login survives container rebuilds.
+RUN curl -fsSL https://claude.ai/install.sh | bash \
+    && /root/.local/bin/claude --version
+
+ENV PATH="/opt/venv/bin:/root/.local/bin:${PATH}" \
+    CLAUDE_CONFIG_DIR=/root/.claude
+
 EXPOSE 3000 4200 5173 8080
