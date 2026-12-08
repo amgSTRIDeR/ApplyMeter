@@ -17,7 +17,7 @@ import {
 import { PERIOD_LABELS, type Metric, type MetricData } from '../../dashboard.models';
 import { DashboardStore } from '../../dashboard.store';
 import { ChromeStorage } from '../../../persistence/chrome-storage';
-import { resolveQuickMetric } from '../../../persistence/storage-keys';
+import { HOTKEY_COMMAND, QUICK_NONE, resolveQuickMetric } from '../../../persistence/storage-keys';
 import { Button } from '../../../ui/button/button';
 import { confirm } from '../../../ui/dialog/confirm-dialog';
 import { Dialog } from '../../../ui/dialog/dialog';
@@ -61,14 +61,53 @@ export class MetricGrid {
       this.hotkeyMetricId.set(settings.hotkeyMetricId),
     );
     inject(DestroyRef).onDestroy(stop);
+
+    void chrome.commands
+      ?.getAll()
+      .then((commands) => {
+        const shortcut = commands.find((command) => command.name === HOTKEY_COMMAND)?.shortcut;
+        this.shortcut.set(shortcut || null);
+      })
+      .catch(() => undefined);
   }
+
+  /** The quick metric's keyboard shortcut as Chrome reports it, e.g. "Ctrl+Shift+Y". */
+  readonly shortcut = signal<string | null>(null);
+
+  /** Explains what the quick metric does, for tooltips and toasts. */
+  readonly quickHint = computed(() =>
+    this.shortcut()
+      ? `${this.shortcut()} adds one to it`
+      : 'the keyboard shortcut adds one to it (set it in chrome://extensions/shortcuts)',
+  );
 
   async makeQuick(metric: Metric): Promise<void> {
     this.hotkeyMetricId.set(metric.id);
 
     try {
       await this.chromeStorage.saveQuickAction('hotkeyMetricId', metric.id);
-      this.toasts.show(`“${metric.name}” is now the quick metric`, { tone: 'success' });
+      this.toasts.show(`“${metric.name}” is now the quick metric: ${this.quickHint()}`, {
+        tone: 'success',
+        duration: 6000,
+      });
+    } catch {
+      this.toasts.show('Could not change the quick metric', { tone: 'danger' });
+    }
+  }
+
+  async clearQuick(metric: Metric): Promise<void> {
+    this.hotkeyMetricId.set(QUICK_NONE);
+
+    try {
+      const settings = await this.chromeStorage.loadQuickActions();
+      if (settings.toolbarAction === 'increment-metric') {
+        await this.chromeStorage.saveQuickAction('toolbarAction', 'open-widget');
+      }
+      await this.chromeStorage.saveQuickAction('hotkeyMetricId', QUICK_NONE);
+      this.toasts.show(
+        `“${metric.name}” is no longer the quick metric. The shortcut now opens the dashboard.`,
+        { action: { label: 'Undo', run: () => void this.makeQuick(metric) } },
+      );
     } catch {
       this.toasts.show('Could not change the quick metric', { tone: 'danger' });
     }

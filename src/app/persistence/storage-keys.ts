@@ -20,6 +20,9 @@ export const POPUP_PAGE = 'index.html';
 
 export const BADGE_HIDDEN = 'none';
 
+/** Stored quick metric id meaning "no quick metric" (the shortcut opens the dashboard). */
+export const QUICK_NONE = 'none';
+
 export type ToolbarAction = 'open-widget' | 'increment-metric';
 
 export interface QuickActionSettings {
@@ -56,12 +59,17 @@ export function parseQuickActionSettings(stored: Record<string, unknown>): Quick
 
 /**
  * Resolves the metric used by quick increments: the configured one if it is
- * still active, otherwise "applications" or the first active metric.
+ * still active, otherwise "applications" or the first active metric; null
+ * when the user turned the quick metric off (`QUICK_NONE`).
  */
 export function resolveQuickMetric(
   configuredId: MetricId | null,
   activeMetrics: readonly Metric[],
 ): Metric | null {
+  if (configuredId === QUICK_NONE) {
+    return null;
+  }
+
   return (
     activeMetrics.find((metric) => metric.id === configuredId) ??
     activeMetrics.find((metric) => metric.id === 'applications') ??

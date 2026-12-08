@@ -30,6 +30,8 @@ export class MetricCard {
   readonly decrement = output<MetricId>();
   readonly edit = output<Metric>();
   readonly makeQuick = output<Metric>();
+  readonly clearQuick = output<Metric>();
+  readonly quickHint = input('');
   /** Used by the toolbar click and the keyboard shortcut. */
   readonly isQuick = input(false);
   readonly remove = output<Metric>();

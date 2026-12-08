@@ -14,7 +14,13 @@
     <div class="row">
       <label class="row__text" for="toolbar-action">
         <span class="row__label">Clicking the toolbar icon</span>
-        <span class="row__hint">Opens the dashboard or adds one to the quick metric.</span>
+        <span class="row__hint">
+          @if (hasQuickMetric()) {
+            Opens the dashboard or adds one to the quick metric.
+          } @else {
+            Opens the dashboard. Choose a quick metric below to add to it instead.
+          }
+        </span>
       </label>
       <select
         id="toolbar-action"
@@ -24,13 +30,14 @@
       >
         <option
           value="open-widget"
-          [selected]="quickActions()?.toolbarAction !== 'increment-metric'"
+          [selected]="quickActions()?.toolbarAction !== 'increment-metric' || !hasQuickMetric()"
         >
           Open dashboard
         </option>
         <option
           value="increment-metric"
-          [selected]="quickActions()?.toolbarAction === 'increment-metric'"
+          [disabled]="!hasQuickMetric()"
+          [selected]="quickActions()?.toolbarAction === 'increment-metric' && hasQuickMetric()"
         >
           Add one to quick metric
         </option>
@@ -40,7 +47,12 @@
     <div class="row">
       <label class="row__text" for="hotkey-metric">
         <span class="row__label">Quick metric</span>
-        <span class="row__hint">Used by the keyboard shortcut and the toolbar click.</span>
+        <span class="row__hint">
+          One metric you count most often: the keyboard shortcut (and the toolbar click, if chosen
+          above) adds one to it. Marked with
+          <app-icon class="bolt" name="bolt" [size]="12" /> on its card. With None, the shortcut
+          opens the dashboard.
+        </span>
       </label>
       <select
         id="hotkey-metric"
@@ -48,6 +60,7 @@
         [disabled]="quickActionsDisabled() || store.metrics().length === 0"
         (change)="updateHotkeyMetric($any($event.target).value)"
       >
+        <option [value]="quickNone" [selected]="hotkeyMetricId() === quickNone">None</option>
         @for (metric of store.metrics(); track metric.id) {
           <option [value]="metric.id" [selected]="metric.id === hotkeyMetricId()">
             {{ metric.name }}
@@ -111,7 +124,7 @@
         (change)="updateBadgeMetric($any($event.target).value)"
       >
         <option [value]="followQuick" [selected]="badgeMetricId() === followQuick">
-          Quick metric ({{ quickMetricName() }})
+          Quick metric ({{ quickMetricName() || 'none — hidden' }})
         </option>
         <option [value]="badgeHidden" [selected]="badgeMetricId() === badgeHidden">Hidden</option>
         @for (metric of store.metrics(); track metric.id) {

@@ -3,10 +3,7 @@
     <span class="card__icon app-tile" [style.--tile]="metric().color">
       <app-icon [name]="metric().icon" />
       @if (isQuick()) {
-        <span
-          class="card__quick"
-          title="Quick metric: the toolbar click and the keyboard shortcut add to it"
-        >
+        <span class="card__quick" [title]="'Quick metric: ' + quickHint()">
           <app-icon name="bolt" [size]="9" label="Quick metric" />
         </span>
       }
@@ -82,8 +79,13 @@
 </article>
 
 <app-menu #menu>
-  @if (!isQuick()) {
-    <button appMenuItem (click)="makeQuick.emit(metric())">
+  @if (isQuick()) {
+    <button appMenuItem (click)="clearQuick.emit(metric())">
+      <app-icon name="bolt" />
+      Clear quick metric
+    </button>
+  } @else {
+    <button appMenuItem [title]="'Quick metric: ' + quickHint()" (click)="makeQuick.emit(metric())">
       <app-icon name="bolt" />
       Use as quick metric
     </button>

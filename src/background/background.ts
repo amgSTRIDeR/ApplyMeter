@@ -72,7 +72,11 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     return;
   }
 
-  if (changes[STORAGE_KEYS.toolbarAction]) {
+  if (
+    changes[STORAGE_KEYS.toolbarAction] ||
+    changes[STORAGE_KEYS.hotkeyMetricId] ||
+    menuSignatureChanged(changes[STORAGE_KEYS.state])
+  ) {
     enqueue(applyToolbarAction, 'toolbar action could not be updated.');
   }
 
@@ -88,7 +92,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     enqueue(updateBadge, 'badge could not be updated.');
   }
 
-  if (stateChange && menuSignature(stateChange.oldValue) !== menuSignature(stateChange.newValue)) {
+  if (menuSignatureChanged(stateChange)) {
     enqueue(rebuildContextMenu, 'context menu could not be updated.');
   }
 });
@@ -101,6 +105,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 // ------------------------------------------------------------------ helpers
+
+/** True when metric names or availability changed (menu and toolbar title). */
+function menuSignatureChanged(change: chrome.storage.StorageChange | undefined): boolean {
+  return !!change && menuSignature(change.oldValue) !== menuSignature(change.newValue);
+}
 
 async function loadState(): Promise<PersistedAppState> {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.state);
@@ -117,13 +126,15 @@ function activeMetrics(state: PersistedAppState): Metric[] {
 }
 
 async function applyToolbarAction(): Promise<void> {
-  const { toolbarAction } = await loadQuickActions();
-  const increments = toolbarAction === 'increment-metric';
+  const [state, settings] = await Promise.all([loadState(), loadQuickActions()]);
+  const metric = resolveQuickMetric(settings.hotkeyMetricId, activeMetrics(state));
+  // Without a quick metric the click always opens the dashboard.
+  const increments = settings.toolbarAction === 'increment-metric' && metric !== null;
 
   await Promise.all([
     chrome.action.setPopup({ popup: increments ? '' : POPUP_PAGE }),
     chrome.action.setTitle({
-      title: increments ? 'ApplyMeter: increase selected metric' : 'ApplyMeter: open dashboard',
+      title: increments ? `ApplyMeter: add one to ${metric!.name}` : 'ApplyMeter: open dashboard',
     }),
   ]);
 }
@@ -144,8 +155,10 @@ async function incrementQuickMetric(): Promise<void> {
   const [state, settings] = await Promise.all([loadState(), loadQuickActions()]);
   const metric = resolveQuickMetric(settings.hotkeyMetricId, activeMetrics(state));
 
+  // No quick metric (turned off, or no metrics at all): open the dashboard.
   if (!metric) {
-    throw new Error('There are no active metrics to increase.');
+    await openPopup();
+    return;
   }
 
   await incrementMetric(metric.id);

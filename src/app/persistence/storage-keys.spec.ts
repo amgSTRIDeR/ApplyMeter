@@ -4,6 +4,7 @@ import {
   parseQuickActionSettings,
   resolveBadgeMetric,
   resolveQuickMetric,
+  QUICK_NONE,
   STORAGE_KEYS,
 } from './storage-keys';
 
@@ -29,6 +30,9 @@ describe('quick action settings', () => {
 
     expect(resolveQuickMetric('interviews', DEFAULT_METRICS)).toBe(interviews);
     expect(resolveQuickMetric('deleted', DEFAULT_METRICS)).toBe(applications);
+    expect(resolveQuickMetric(QUICK_NONE, DEFAULT_METRICS)).toBeNull();
+    // A badge that follows the quick metric hides when there is none.
+    expect(resolveBadgeMetric(null, DEFAULT_METRICS, QUICK_NONE)).toBeNull();
     expect(resolveQuickMetric(null, [interviews])).toBe(interviews);
     expect(resolveQuickMetric(null, [])).toBeNull();
   });

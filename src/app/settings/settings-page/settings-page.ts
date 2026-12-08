@@ -18,6 +18,7 @@ import { Icon } from '../../ui/icon/icon';
 import { Toasts } from '../../ui/toast/toast';
 import {
   BADGE_HIDDEN,
+  QUICK_NONE,
   HOTKEY_COMMAND,
   resolveBadgeMetric,
   resolveQuickMetric,
@@ -72,11 +73,16 @@ export class SettingsPage {
   );
 
   /** Metric actually used by quick increments (with fallback applied). */
-  readonly hotkeyMetricId = computed(
-    () =>
-      resolveQuickMetric(this.quickActions()?.hotkeyMetricId ?? null, this.store.metrics())?.id ??
-      '',
-  );
+  /** Select value: a metric id or `QUICK_NONE`. */
+  readonly hotkeyMetricId = computed(() => {
+    const configured = this.quickActions()?.hotkeyMetricId ?? null;
+    return configured === QUICK_NONE
+      ? QUICK_NONE
+      : (resolveQuickMetric(configured, this.store.metrics())?.id ?? QUICK_NONE);
+  });
+
+  readonly quickNone = QUICK_NONE;
+  readonly hasQuickMetric = computed(() => this.hotkeyMetricId() !== QUICK_NONE);
 
   /** Select value for the badge: a metric id, `BADGE_HIDDEN` or `FOLLOW_QUICK`. */
   readonly badgeMetricId = computed(() => {
@@ -152,9 +158,15 @@ export class SettingsPage {
     }
   }
 
-  updateHotkeyMetric(metricId: string): void {
-    if (this.store.metrics().some((metric) => metric.id === metricId)) {
-      void this.saveQuickAction('hotkeyMetricId', metricId);
+  async updateHotkeyMetric(metricId: string): Promise<void> {
+    if (metricId === QUICK_NONE) {
+      // Nothing to add to: the toolbar click opens the dashboard again.
+      if (this.quickActions()?.toolbarAction === 'increment-metric') {
+        await this.saveQuickAction('toolbarAction', 'open-widget');
+      }
+      await this.saveQuickAction('hotkeyMetricId', QUICK_NONE);
+    } else if (this.store.metrics().some((metric) => metric.id === metricId)) {
+      await this.saveQuickAction('hotkeyMetricId', metricId);
     }
   }
 

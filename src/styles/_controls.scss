@@ -285,6 +285,9 @@
   inset: auto;
   margin: 4px 0;
   min-width: 168px;
+  // Keep items on one line; if the menu does not fit next to its trigger,
+  // the fallbacks flip it instead of squeezing the text.
+  width: max-content;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -312,6 +315,7 @@
   color: var(--text);
   font-size: 13px;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   --icon-size: 16px;
 

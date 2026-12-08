@@ -320,10 +320,43 @@ try {
     ).catch(async (error) => {
       const got = await page.evaluate(() => chrome.action.getBadgeBackgroundColor({}));
       const text = await page.evaluate(() => chrome.action.getBadgeText({}));
-      throw new Error(`${error.message}; got ${JSON.stringify(got)} text ${text}, want ${expected}`);
-    }
-    );
+      throw new Error(
+        `${error.message}; got ${JSON.stringify(got)} text ${text}, want ${expected}`,
+      );
+    });
     assert((await card.locator('.card__quick').count()) === 1, 'quick marker missing');
+  });
+
+  await check('quick metric None: shortcut target off, toolbar opens the dashboard', async () => {
+    await page.goto(`chrome-extension://${extensionId}/index.html#/settings`);
+    await page.selectOption('#toolbar-action', 'increment-metric');
+    await page.selectOption('#badge-metric', '__quick');
+    await page.selectOption('#hotkey-metric', 'none');
+
+    await eventually(async () => {
+      const stored = await page.evaluate(() =>
+        chrome.storage.local.get(['applymeter.hotkeyMetricId', 'applymeter.toolbarAction']),
+      );
+      return (
+        stored['applymeter.hotkeyMetricId'] === 'none' &&
+        stored['applymeter.toolbarAction'] === 'open-widget'
+      );
+    }, 'None was not saved or the toolbar action was not reset');
+    assert(
+      await page.locator('#toolbar-action option[value="increment-metric"]').isDisabled(),
+      '"Add one" should be disabled without a quick metric',
+    );
+    await eventually(
+      async () => (await page.evaluate(() => chrome.action.getPopup({}))).endsWith('index.html'),
+      'toolbar click should open the dashboard',
+    );
+    await eventually(
+      async () => (await page.evaluate(() => chrome.action.getBadgeText({}))) === '',
+      'badge following the quick metric should be hidden',
+    );
+
+    await page.goto(`chrome-extension://${extensionId}/index.html`);
+    assert((await page.locator('.card__quick').count()) === 0, 'no card should be marked quick');
   });
 
   await check('no console errors or CSP violations', async () => {

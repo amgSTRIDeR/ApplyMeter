@@ -19,7 +19,9 @@
           (increment)="store.incrementMetric($event)"
           (decrement)="store.decrementMetric($event)"
           [isQuick]="metric.id === quickMetricId()"
+          [quickHint]="quickHint()"
           (makeQuick)="makeQuick($event)"
+          (clearQuick)="clearQuick($event)"
           (edit)="editMetric($event)"
           (remove)="deleteMetric($event)"
         >
