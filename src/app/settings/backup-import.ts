@@ -35,6 +35,8 @@ export async function openImportWindow(): Promise<void> {
   }
 }
 
+const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+
 /** Reads, validates and (after confirmation) imports a backup file. */
 @Injectable({ providedIn: 'root' })
 export class BackupImport {
@@ -44,6 +46,12 @@ export class BackupImport {
 
   async importFile(file: File): Promise<ImportResult> {
     try {
+      // chrome.storage.local holds at most 10 MB, and real backups are far
+      // smaller; refuse anything bigger before reading it into memory.
+      if (file.size > MAX_BACKUP_BYTES) {
+        throw new Error('The selected file is too large to be an ApplyMeter backup.');
+      }
+
       let data: unknown;
 
       try {

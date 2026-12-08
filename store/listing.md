@@ -22,8 +22,9 @@ click, and see how your effort turns into results. No spreadsheets, no
 sign-up, nothing leaves your browser.
 
 ONE-CLICK COUNTING
-• Big "Add one" buttons, or press 1–9 in the popup
-• A global keyboard shortcut works on any page (Ctrl+Shift+Y by default)
+• Big "Add one" buttons, or press 1–9 in the popup; − removes the latest
+• Pick a quick metric: a global keyboard shortcut adds to it on any page
+  (Ctrl+Shift+Y by default)
 • Right-click any page to add to any metric
 • Optionally make the toolbar icon itself add one
 
@@ -31,13 +32,14 @@ SEE WHAT WORKS
 • Activity chart for the last 7, 30, 90 days or all time, by day or week
 • Notes on the chart ("Rewrote CV", "Portfolio online") to see what moved
   the needle
-• Conversion rates between steps — e.g. applications → interviews — with an
-  estimate of how many more you need for the next result
+• Conversion funnels between steps — e.g. applications → interviews — for
+  30 days, 90 days or all time, with how many more you need for the next
+  result
 • 14-day sparkline on every metric
-• A live counter on the extension icon
+• A live counter on the extension icon, in your metric's colour
 
 MAKE IT YOURS
-• Create any metric with its own icon and colour
+• Create any metric with one of 40+ icons and its own colour
 • Drag to reorder; delete with undo, restore later with full history
 • Light and dark themes
 
@@ -62,12 +64,12 @@ development: https://amgstrider.github.io/support/
 
 ## Graphics
 
-| Asset                       | File                                   |
-| --------------------------- | -------------------------------------- |
-| Store icon 128×128          | `public/icons/icon-128.png`            |
-| Screenshots 1280×800 (1–5)  | `store/screenshots/*.png`              |
-| Small promo tile 440×280    | `store/promo-small-440x280.png`        |
-| Marquee promo tile 1400×560 | `store/promo-marquee-1400x560.png`     |
+| Asset                       | File                               |
+| --------------------------- | ---------------------------------- |
+| Store icon 128×128          | `public/icons/icon-128.png`        |
+| Screenshots 1280×800 (1–5)  | `store/screenshots/*.png`          |
+| Small promo tile 440×280    | `store/promo-small-440x280.png`    |
+| Marquee promo tile 1400×560 | `store/promo-marquee-1400x560.png` |
 
 Regenerate with `npm run build && node scripts/store-assets.mjs`.
 
@@ -90,8 +92,8 @@ default, or any custom metric — and show statistics about them.
 with the extension.
 
 **Data usage:** The extension does not collect or transmit any user data.
-(The "Support development" link only opens a web page in a new tab; nothing
-is sent by the extension.)
+(The "Support development" and "GitHub" links only open a web page in a new
+tab; nothing is sent by the extension.)
 Leave every data type unchecked, and certify:
 
 - I do not sell or transfer user data to third parties.
