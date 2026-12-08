@@ -193,6 +193,46 @@ try {
     );
   });
 
+  await check('export and import a backup round-trips the data', async () => {
+    await page.goto(`chrome-extension://${extensionId}/index.html#/settings`);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('button:has-text("Export")'),
+    ]);
+    const file = join(profile, 'backup.json');
+    await download.saveAs(file);
+
+    // Remove a metric, then restore it from the backup.
+    const count = () =>
+      page.evaluate(
+        async () =>
+          (await chrome.storage.local.get('applymeter.state'))['applymeter.state'].metrics.length,
+      );
+    const before = await count();
+    await page.evaluate(async () => {
+      const key = 'applymeter.state';
+      const state = (await chrome.storage.local.get(key))[key];
+      state.metrics.pop();
+      await chrome.storage.local.set({ [key]: state });
+    });
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.click('button:has-text("Import")'),
+    ]);
+    await chooser.setFiles(file);
+    await page.click('dialog >> button:has-text("Replace")');
+    await eventually(async () => (await count()) === before, 'backup was not imported');
+  });
+
+  await check('import request from the popup opens settings ready to import', async () => {
+    await page.goto(`chrome-extension://${extensionId}/index.html#/settings?import=1`);
+    await page.waitForSelector('text=Click Import and choose your backup file.');
+    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
+    assert(focused === 'Import', `focused: ${focused}`);
+    await page.goto(`chrome-extension://${extensionId}/index.html`);
+  });
+
   await check('no console errors or CSP violations', async () => {
     assert(consoleErrors.length === 0, consoleErrors.join('\n'));
   });

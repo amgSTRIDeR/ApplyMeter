@@ -186,7 +186,13 @@
     <div class="row">
       <div class="row__text">
         <span class="row__label">Backup</span>
-        <span class="row__hint">Export everything to a JSON file, or restore from one.</span>
+        @if (importRequested()) {
+          <span class="row__hint row__hint--accent">
+            Click Import and choose your backup file.
+          </span>
+        } @else {
+          <span class="row__hint">Export everything to a JSON file, or restore from one.</span>
+        }
       </div>
       <div class="row__control">
         <input
@@ -210,8 +216,10 @@
           appButton="secondary"
           size="sm"
           type="button"
+          #importButton
+          [class.pulse]="importRequested()"
           [disabled]="!store.isReady() || isImporting()"
-          (click)="backupFile.click()"
+          (click)="startImport()"
         >
           <app-icon name="upload" />
           {{ isImporting() ? 'Importing…' : 'Import' }}

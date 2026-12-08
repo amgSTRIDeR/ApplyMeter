@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import { BADGE_PERIODS, PERIOD_LABELS, isBadgePeriod } from '../../dashboard/dashboard.models';
 import { DashboardStore } from '../../dashboard/dashboard.store';
@@ -12,6 +22,7 @@ import { Icon } from '../../ui/icon/icon';
 import { Toasts } from '../../ui/toast/toast';
 import {
   BADGE_HIDDEN,
+  POPUP_PAGE,
   HOTKEY_COMMAND,
   resolveBadgeMetric,
   resolveQuickMetric,
@@ -20,6 +31,18 @@ import {
 
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
+
+/**
+ * True inside the toolbar popup. The popup closes as soon as it loses focus,
+ * which the native file picker always causes, so imports run in a tab.
+ */
+function isToolbarPopup(): boolean {
+  try {
+    return chrome.extension?.getViews?.({ type: 'popup' }).includes(window) ?? false;
+  } catch {
+    return false;
+  }
+}
 
 @Component({
   selector: 'app-settings-page',
@@ -48,6 +71,11 @@ export class SettingsPage {
   readonly shortcutError = signal('');
 
   readonly isImporting = signal(false);
+  /** Set when the page was opened from the popup to finish an import. */
+  readonly importRequested = signal(false);
+  private readonly backupFile = viewChild<ElementRef<HTMLInputElement>>('backupFile');
+  private readonly importButton = viewChild<ElementRef<HTMLButtonElement>>('importButton');
+  private readonly route = inject(ActivatedRoute);
 
   /** Shortcut split into keys for display, e.g. ['Ctrl', 'Shift', 'Y']. */
   readonly shortcutKeys = computed(() => {
@@ -77,6 +105,27 @@ export class SettingsPage {
   constructor() {
     void this.loadQuickActions();
     void this.loadShortcut();
+
+    if (this.route.snapshot.queryParamMap.has('import')) {
+      this.importRequested.set(true);
+      afterNextRender(() => {
+        const button = this.importButton()?.nativeElement;
+        button?.scrollIntoView({ block: 'center' });
+        button?.focus();
+      });
+    }
+  }
+
+  /** Opens the file picker, or moves to a tab first when in the popup. */
+  async startImport(): Promise<void> {
+    if (isToolbarPopup()) {
+      await chrome.tabs.create({ url: chrome.runtime.getURL(`${POPUP_PAGE}#/settings?import=1`) });
+      window.close();
+      return;
+    }
+
+    this.importRequested.set(false);
+    this.backupFile()?.nativeElement.click();
   }
 
   private async loadQuickActions(): Promise<void> {
