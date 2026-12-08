@@ -8,7 +8,8 @@ import {
 import type { Metric, MetricData } from '../../dashboard.models';
 import { Button } from '../../../ui/button/button';
 import { ColorPicker } from '../../../ui/color-picker/color-picker';
-import { DIALOG_DATA, DialogRef } from '../../../ui/dialog/dialog';
+import { Dialog, DIALOG_DATA, DialogRef } from '../../../ui/dialog/dialog';
+import { openTemplatePicker } from '../template-picker/template-picker';
 import { Icon } from '../../../ui/icon/icon';
 import { IconPicker } from '../../../ui/icon-picker/icon-picker';
 
@@ -73,6 +74,13 @@ export interface MetricEditorData {
       </div>
 
       <div class="dialog__footer">
+        @if (!metric) {
+          <button appButton type="button" (click)="openTemplates()">
+            <app-icon name="star" [size]="16" />
+            Templates
+          </button>
+          <span class="spacer"></span>
+        }
         <button appButton="secondary" type="button" (click)="ref.close()">Cancel</button>
         <button appButton="primary" type="submit">
           {{ metric ? 'Save' : 'Add metric' }}
@@ -118,8 +126,15 @@ export class MetricEditor {
   readonly icon = signal(this.metric?.icon ?? DEFAULT_METRIC_ICON);
   readonly color = signal(this.metric?.color ?? DEFAULT_METRIC_COLOR);
   readonly touched = signal(false);
+  private readonly dialog = inject(Dialog);
 
   readonly showError = computed(() => this.touched() && !this.name().trim());
+
+  /** Switches from a single metric to the template gallery. */
+  openTemplates(): void {
+    this.ref.close();
+    void openTemplatePicker(this.dialog);
+  }
 
   save(): void {
     const name = this.name().trim();

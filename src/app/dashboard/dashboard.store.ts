@@ -30,6 +30,7 @@ import {
   type PersistedAppState,
 } from './dashboard.models';
 import { getLocalDateString, parseLocalDate } from './date-utils';
+import { planTemplate, type MetricTemplate, type TemplatePlan } from './metric-templates';
 import { ChromeStorage } from '../persistence/chrome-storage';
 
 const SPARKLINE_DAYS = 14;
@@ -269,6 +270,91 @@ export class DashboardStore {
           }
         : null,
     );
+  }
+
+  /**
+   * Adds a template's metrics and conversions (see `planTemplate`).
+   * Returns what was added, for undo, or null if nothing was new.
+   */
+  applyTemplate(template: MetricTemplate): TemplatePlan | null {
+    if (!this.isReady()) {
+      return null;
+    }
+
+    const plan = planTemplate(this.state(), template);
+
+    if (!plan.metrics.length && !plan.conversions.length) {
+      return null;
+    }
+
+    this.mutate((state) => {
+      const known = new Set(state.metrics.map((metric) => metric.id));
+      const metrics = [...state.metrics, ...plan.metrics.filter((metric) => !known.has(metric.id))];
+      const next = { ...state, metrics };
+      const conversions = plan.conversions.filter(
+        (conversion) =>
+          !state.conversions.some((item) => item.id === conversion.id) &&
+          isValidConversion(next, conversion),
+      );
+      const activeIds = new Set(
+        metrics.filter((metric) => !metric.archived).map((metric) => metric.id),
+      );
+      const config = state.dashboardConfig;
+
+      return {
+        ...next,
+        conversions: [...state.conversions, ...conversions],
+        dashboardConfig: {
+          ...config,
+          metricOrder: [
+            ...config.metricOrder,
+            ...plan.metrics
+              .map((metric) => metric.id)
+              .filter((id) => !config.metricOrder.includes(id)),
+          ],
+          chartMetricIds: [
+            ...new Set([
+              ...config.chartMetricIds,
+              ...plan.chartMetricIds.filter((id) => activeIds.has(id)),
+            ]),
+          ],
+          conversionOrder: [...config.conversionOrder, ...conversions.map((item) => item.id)],
+        },
+      };
+    });
+
+    return plan;
+  }
+
+  /** Undoes `applyTemplate`; metrics that already have history are kept. */
+  revertTemplate(plan: TemplatePlan): void {
+    this.mutate((state) => {
+      const used = new Set(state.events.map((event) => event.metricId));
+      const removedMetrics = new Set(
+        plan.metrics.map((metric) => metric.id).filter((id) => !used.has(id)),
+      );
+      const removedConversions = new Set(plan.conversions.map((item) => item.id));
+      const conversions = state.conversions.filter(
+        (item) =>
+          !removedConversions.has(item.id) &&
+          !removedMetrics.has(item.fromMetricId) &&
+          !removedMetrics.has(item.toMetricId),
+      );
+      const keptConversions = new Set(conversions.map((item) => item.id));
+      const config = state.dashboardConfig;
+
+      return {
+        ...state,
+        metrics: state.metrics.filter((metric) => !removedMetrics.has(metric.id)),
+        conversions,
+        dashboardConfig: {
+          ...config,
+          metricOrder: config.metricOrder.filter((id) => !removedMetrics.has(id)),
+          chartMetricIds: config.chartMetricIds.filter((id) => !removedMetrics.has(id)),
+          conversionOrder: config.conversionOrder.filter((id) => keptConversions.has(id)),
+        },
+      };
+    });
   }
 
   reorderMetrics(previousIndex: number, currentIndex: number): void {

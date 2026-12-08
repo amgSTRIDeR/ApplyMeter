@@ -100,6 +100,8 @@ export class Dialog {
       }
     });
 
+    // Render before opening so showModal() can focus [autofocus] content.
+    componentRef.changeDetectorRef.detectChanges();
     host.showModal?.();
 
     return ref;

@@ -16,6 +16,7 @@ import { Icon } from '../../../ui/icon/icon';
 import { Toasts } from '../../../ui/toast/toast';
 import { MetricCard } from '../metric-card/metric-card';
 import { MetricEditor, type MetricEditorData } from '../metric-editor/metric-editor';
+import { openTemplatePicker } from '../template-picker/template-picker';
 
 /** Metrics reachable with the digit keys 1–9. */
 const MAX_SHORTCUTS = 9;
@@ -66,6 +67,10 @@ export class MetricGrid {
       event.preventDefault();
       this.store.incrementMetric(metric.id);
     }
+  }
+
+  openTemplates(): void {
+    void openTemplatePicker(this.dialog);
   }
 
   async addMetric(): Promise<void> {

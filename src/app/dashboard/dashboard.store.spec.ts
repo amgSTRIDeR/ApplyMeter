@@ -119,3 +119,40 @@ describe('DashboardStore', () => {
     ]);
   });
 });
+
+describe('DashboardStore templates', () => {
+  it('applies a template and undoes it', async () => {
+    const { METRIC_TEMPLATES } = await import('./metric-templates');
+    const store = await createStore();
+    const sales = METRIC_TEMPLATES.find((item) => item.id === 'sales')!;
+
+    const plan = store.applyTemplate(sales)!;
+    await settle();
+
+    expect(plan.metrics).toHaveLength(4);
+    expect(
+      store
+        .metrics()
+        .map((metric) => metric.name)
+        .slice(-4),
+    ).toEqual(['Calls', 'Meetings', 'Proposals', 'Deals won']);
+    expect(store.conversionRows()).toHaveLength(5);
+    expect((await readStored()).metrics).toHaveLength(8);
+
+    // Applying again adds nothing.
+    expect(store.applyTemplate(sales)).toBeNull();
+
+    store.incrementMetric(plan.metrics[0].id); // Calls now has history
+    store.revertTemplate(plan);
+    await settle();
+
+    expect(store.metrics().map((metric) => metric.name)).toEqual([
+      'Applications',
+      'Interviews',
+      'Offers',
+      'Rejections',
+      'Calls',
+    ]);
+    expect(store.conversionRows()).toHaveLength(2);
+  });
+});

@@ -1,0 +1,92 @@
+<form (submit)="$event.preventDefault(); apply()">
+  <div class="dialog__header">
+    <h2>Start from a template</h2>
+    <button
+      appButton
+      size="sm"
+      type="button"
+      [iconOnly]="true"
+      aria-label="Close"
+      (click)="ref.close()"
+    >
+      <app-icon name="x" />
+    </button>
+  </div>
+
+  <div class="dialog__body">
+    <p>Adds a ready-made set of metrics and conversions. Metrics you already have are reused.</p>
+
+    <div class="templates" role="radiogroup" aria-label="Templates">
+      @for (template of templates; track template.id; let index = $index) {
+        <button
+          type="button"
+          role="radio"
+          class="template"
+          [attr.aria-checked]="template.id === selectedId()"
+          [tabindex]="template.id === selectedId() ? 0 : -1"
+          [attr.autofocus]="index === 0 ? '' : null"
+          (click)="selectedId.set(template.id)"
+          (dblclick)="selectedId.set(template.id); apply()"
+          (keydown)="onKeydown($event, index)"
+        >
+          <span class="template__icon" [style.--tint]="template.metrics[0].color">
+            <app-icon [name]="template.icon" />
+          </span>
+
+          <span class="template__text">
+            <span class="template__name">
+              {{ template.name }}
+              @if (countNew(template) === 0) {
+                <span class="template__badge">Added</span>
+              }
+            </span>
+            <span class="template__description">{{ template.description }}</span>
+
+            <span class="template__metrics">
+              @for (metric of template.metrics; track metric.key) {
+                <span
+                  class="metric"
+                  [class.metric--existing]="exists(metric.name)"
+                  [style.--tint]="metric.color"
+                  [title]="
+                    exists(metric.name) ? metric.name + ' — already on your dashboard' : metric.name
+                  "
+                >
+                  <app-icon [name]="metric.icon" [size]="13" />
+                  {{ metric.name }}
+                </span>
+              }
+            </span>
+
+            @if (template.conversions.length) {
+              <span class="template__flow">
+                @for (pair of template.conversions; track $index) {
+                  <span>
+                    {{ metricName(template, pair[0]) }}
+                    <app-icon name="arrow-right" [size]="11" />
+                    {{ metricName(template, pair[1]) }}
+                  </span>
+                }
+              </span>
+            }
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="dialog__footer">
+    <button appButton="secondary" type="button" (click)="ref.close()">Cancel</button>
+    <button
+      appButton="primary"
+      type="submit"
+      [disabled]="newCount() === 0 && selected().conversions.length === 0"
+    >
+      @if (newCount() > 0) {
+        Add {{ newCount() }} metric{{ newCount() === 1 ? '' : 's' }}
+      } @else {
+        Add conversions
+      }
+    </button>
+  </div>
+</form>

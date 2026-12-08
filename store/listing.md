@@ -42,8 +42,8 @@ MAKE IT YOURS
 • Light and dark themes
 
 NOT JUST FOR JOB HUNTING
-Metrics are fully customizable, so ApplyMeter works for anything you want to
-count and improve:
+Start from a template or create your own metrics — ApplyMeter works for
+anything you want to count and improve:
 • Sales: calls → meetings → deals
 • Freelancing: proposals sent → replies → contracts
 • Content: posts published → new followers

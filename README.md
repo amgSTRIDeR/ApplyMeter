@@ -7,6 +7,7 @@ Track applications, interviews, offers, and rejections in one place — with sim
 ## Features
 
 * Track applications, interviews, offers, rejections — or any custom metric
+* Templates for job search, sales, freelance, content and habits
 * Add one with a click, the digit keys `1`–`9`, a global keyboard shortcut,
   the toolbar icon or the right-click menu
 * Sparkline of the last 14 days on every metric card

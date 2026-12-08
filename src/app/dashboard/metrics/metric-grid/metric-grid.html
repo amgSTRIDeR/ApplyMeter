@@ -43,11 +43,17 @@
     <span class="empty__icon"><app-icon name="chart" [size]="22" /></span>
     <div>
       <h2 class="panel__title">Start tracking your search</h2>
-      <p class="muted">Add a metric such as applications, calls or interviews.</p>
+      <p class="muted">
+        Pick a ready-made set — job search, sales, habits — or add your own metric.
+      </p>
     </div>
-    <button appButton="primary" type="button" (click)="addMetric()">
+    <button appButton="secondary" type="button" (click)="addMetric()">
       <app-icon name="plus" [size]="16" />
       Add metric
+    </button>
+    <button appButton="primary" type="button" (click)="openTemplates()">
+      <app-icon name="star" [size]="16" />
+      Use a template
     </button>
   </div>
 }

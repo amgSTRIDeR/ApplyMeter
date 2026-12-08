@@ -181,6 +181,18 @@ try {
     );
   });
 
+  await check('a metric template adds its metrics', async () => {
+    const before = await page.locator('app-metric-card').count();
+    await page.click('button:has-text("Metric")');
+    await page.click('dialog >> text=Templates');
+    await page.click('dialog >> text=Habits & learning');
+    await page.click('dialog >> button[type=submit]');
+    await eventually(
+      async () => (await page.locator('app-metric-card').count()) === before + 4,
+      'template metrics were not added',
+    );
+  });
+
   await check('no console errors or CSP violations', async () => {
     assert(consoleErrors.length === 0, consoleErrors.join('\n'));
   });
