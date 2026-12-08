@@ -69,7 +69,6 @@ export const ICONS = {
   minus: ['M5 12h14'],
   more: [dot(5.5, 12), dot(12, 12), dot(18.5, 12)],
   settings: gear(),
-  'chevron-down': ['M7 10l5 5 5-5'],
   'arrow-left': ['M19 12H5', 'M11 6l-6 6 6 6'],
   'arrow-right': ['M5 12h14', 'M13 6l6 6-6 6'],
   grip: [dot(9, 6), dot(15, 6), dot(9, 12), dot(15, 12), dot(9, 18), dot(15, 18)],
@@ -90,14 +89,6 @@ export const ICONS = {
     'M20 4l-8.5 8.5',
     'M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5',
   ],
-  keyboard: [
-    rect(2.5, 6, 19, 12, 2.5),
-    dot(7, 10),
-    dot(10.3, 10),
-    dot(13.7, 10),
-    dot(17, 10),
-    'M8.5 14h7',
-  ],
   flag: ['M5.5 21V4', 'M5.5 4.5h11.5l-2.5 4 2.5 4H5.5z'],
   alert: [
     'M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13.3A2 2 0 0 1 19.6 20.5H4.4a2 2 0 0 1-1.7-3z',
@@ -105,7 +96,6 @@ export const ICONS = {
     dot(12, 17),
   ],
   info: [circle(12, 12, 9), 'M12 11v5.5', dot(12, 7.8)],
-  sliders: ['M4 8h8', 'M18 8h2', circle(15, 8, 2.4), 'M4 16h2', 'M12 16h8', circle(9, 16, 2.4)],
   restore: ['M4 12a8 8 0 1 0 2.4-5.7', 'M4 4.5v4.5h4.5'],
   sun: [
     circle(12, 12, 4),

@@ -12,18 +12,11 @@ import { BADGE_PERIODS, PERIOD_LABELS, isBadgePeriod } from '../../dashboard/das
 import { DashboardStore } from '../../dashboard/dashboard.store';
 import { getLocalDateString } from '../../dashboard/date-utils';
 import { BackupImport, isToolbarPopup, openImportWindow } from '../backup-import';
-import { ChromeStorage } from '../../persistence/chrome-storage';
+import { QuickActionsStore } from '../../dashboard/quick-actions.store';
 import { Button } from '../../ui/button/button';
 import { Icon } from '../../ui/icon/icon';
 import { Toasts } from '../../ui/toast/toast';
-import {
-  BADGE_HIDDEN,
-  QUICK_NONE,
-  HOTKEY_COMMAND,
-  resolveBadgeMetric,
-  resolveQuickMetric,
-  type QuickActionSettings,
-} from '../../persistence/storage-keys';
+import { BADGE_HIDDEN, QUICK_NONE, type QuickActionSettings } from '../../persistence/storage-keys';
 
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
@@ -46,7 +39,6 @@ const FOLLOW_QUICK = '__quick';
 })
 export class SettingsPage {
   readonly store = inject(DashboardStore);
-  private readonly chromeStorage = inject(ChromeStorage);
   private readonly toasts = inject(Toasts);
   readonly supportUrl = SUPPORT_URL;
   readonly authorUrl = AUTHOR_URL;
@@ -57,11 +49,30 @@ export class SettingsPage {
   readonly badgePeriods = BADGE_PERIODS;
   readonly periodLabels = PERIOD_LABELS;
 
-  readonly quickActions = signal<QuickActionSettings | null>(null);
+  private readonly quick = inject(QuickActionsStore);
+  readonly quickActions = this.quick.settings;
   readonly isSavingQuickActions = signal(false);
-  readonly quickActionsError = signal('');
-  readonly shortcut = signal<string | null>(null);
-  readonly shortcutError = signal('');
+  private readonly saveFailed = signal(false);
+  readonly quickActionsError = computed(() =>
+    this.quick.loadFailed()
+      ? 'Failed to load quick action settings.'
+      : this.saveFailed()
+        ? 'Failed to save the setting.'
+        : '',
+  );
+  /** Shown as text when it is not a key combination ('…' while loading). */
+  readonly shortcut = computed(() => {
+    const shortcut = this.quick.shortcut();
+    return shortcut === '' ? 'Not assigned' : shortcut;
+  });
+  private readonly openShortcutsFailed = signal(false);
+  readonly shortcutError = computed(() =>
+    this.openShortcutsFailed()
+      ? 'Open chrome://extensions/shortcuts to change the shortcut.'
+      : this.quick.shortcutFailed()
+        ? 'Could not read keyboard shortcuts.'
+        : '',
+  );
 
   readonly isImporting = signal(false);
   /** In the popup, Import opens a separate window (see `startImport`). */
@@ -79,14 +90,8 @@ export class SettingsPage {
     () => !this.quickActions() || this.isSavingQuickActions(),
   );
 
-  /** Metric actually used by quick increments (with fallback applied). */
-  /** Select value: a metric id or `QUICK_NONE`. */
-  readonly hotkeyMetricId = computed(() => {
-    const configured = this.quickActions()?.hotkeyMetricId ?? null;
-    return configured === QUICK_NONE
-      ? QUICK_NONE
-      : (resolveQuickMetric(configured, this.store.metrics())?.id ?? QUICK_NONE);
-  });
+  /** Select value: the metric quick increments use, or `QUICK_NONE`. */
+  readonly hotkeyMetricId = computed(() => this.quick.quickMetric()?.id ?? QUICK_NONE);
 
   readonly quickNone = QUICK_NONE;
   readonly hasQuickMetric = computed(() => this.hotkeyMetricId() !== QUICK_NONE);
@@ -109,16 +114,7 @@ export class SettingsPage {
   readonly followQuick = FOLLOW_QUICK;
 
   /** Name of the metric the quick actions use, for the "Quick metric" option. */
-  readonly quickMetricName = computed(
-    () =>
-      resolveBadgeMetric(null, this.store.metrics(), this.quickActions()?.hotkeyMetricId ?? null)
-        ?.name ?? '',
-  );
-
-  constructor() {
-    void this.loadQuickActions();
-    void this.loadShortcut();
-  }
+  readonly quickMetricName = computed(() => this.quick.quickMetric()?.name ?? '');
 
   /** Opens the file picker, or a small import window when in the popup. */
   async startImport(): Promise<void> {
@@ -131,31 +127,12 @@ export class SettingsPage {
     this.backupFile()?.nativeElement.click();
   }
 
-  private async loadQuickActions(): Promise<void> {
-    try {
-      this.quickActions.set(await this.chromeStorage.loadQuickActions());
-    } catch {
-      this.quickActionsError.set('Failed to load quick action settings.');
-    }
-  }
-
-  private async loadShortcut(): Promise<void> {
-    try {
-      const commands = await chrome.commands.getAll();
-      const command = commands.find((item) => item.name === HOTKEY_COMMAND);
-
-      this.shortcut.set(command?.shortcut || 'Not assigned');
-    } catch {
-      this.shortcutError.set('Could not read keyboard shortcuts.');
-    }
-  }
-
   async openShortcutSettings(): Promise<void> {
     // chrome:// links cannot be followed from extension pages directly.
     try {
       await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
     } catch {
-      this.shortcutError.set('Open chrome://extensions/shortcuts to change the shortcut.');
+      this.openShortcutsFailed.set(true);
     }
   }
 
@@ -165,15 +142,9 @@ export class SettingsPage {
     }
   }
 
-  async updateHotkeyMetric(metricId: string): Promise<void> {
-    if (metricId === QUICK_NONE) {
-      // Nothing to add to: the toolbar click opens the dashboard again.
-      if (this.quickActions()?.toolbarAction === 'increment-metric') {
-        await this.saveQuickAction('toolbarAction', 'open-widget');
-      }
-      await this.saveQuickAction('hotkeyMetricId', QUICK_NONE);
-    } else if (this.store.metrics().some((metric) => metric.id === metricId)) {
-      await this.saveQuickAction('hotkeyMetricId', metricId);
+  updateHotkeyMetric(metricId: string): void {
+    if (metricId === QUICK_NONE || this.store.metrics().some((metric) => metric.id === metricId)) {
+      void this.saving(() => this.quick.setQuickMetric(metricId));
     }
   }
 
@@ -194,18 +165,21 @@ export class SettingsPage {
     }
   }
 
-  private async saveQuickAction<K extends keyof QuickActionSettings>(
+  private saveQuickAction<K extends keyof QuickActionSettings>(
     key: K,
     value: QuickActionSettings[K],
   ): Promise<void> {
+    return this.saving(() => this.quick.save(key, value));
+  }
+
+  private async saving(save: () => Promise<void>): Promise<void> {
     this.isSavingQuickActions.set(true);
-    this.quickActionsError.set('');
+    this.saveFailed.set(false);
 
     try {
-      await this.chromeStorage.saveQuickAction(key, value);
-      this.quickActions.update((settings) => settings && { ...settings, [key]: value });
+      await save();
     } catch {
-      this.quickActionsError.set('Failed to save the setting.');
+      this.saveFailed.set(true);
     } finally {
       this.isSavingQuickActions.set(false);
     }

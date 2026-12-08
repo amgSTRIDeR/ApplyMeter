@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
   CdkDrag,
   CdkDragHandle,
@@ -16,8 +9,8 @@ import {
 
 import { PERIOD_LABELS, type Metric, type MetricData } from '../../dashboard.models';
 import { DashboardStore } from '../../dashboard.store';
-import { ChromeStorage } from '../../../persistence/chrome-storage';
-import { HOTKEY_COMMAND, QUICK_NONE, resolveQuickMetric } from '../../../persistence/storage-keys';
+import { QUICK_NONE } from '../../../persistence/storage-keys';
+import { QuickActionsStore } from '../../quick-actions.store';
 import { Button } from '../../../ui/button/button';
 import { confirm } from '../../../ui/dialog/confirm-dialog';
 import { Dialog } from '../../../ui/dialog/dialog';
@@ -42,59 +35,14 @@ export class MetricGrid {
   readonly store = inject(DashboardStore);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
-  private readonly chromeStorage = inject(ChromeStorage);
+  private readonly quickActions = inject(QuickActionsStore);
 
-  /** Configured quick metric id (toolbar click and keyboard shortcut). */
-  /** Undefined until the settings load, so no card is marked prematurely. */
-  private readonly hotkeyMetricId = signal<string | null | undefined>(undefined);
-
-  /** The metric the quick actions actually use (falls back like the worker). */
-  readonly quickMetricId = computed(() => {
-    const configured = this.hotkeyMetricId();
-    return configured === undefined
-      ? null
-      : (resolveQuickMetric(configured, this.store.metrics())?.id ?? null);
-  });
-
-  constructor() {
-    void this.chromeStorage
-      .loadQuickActions()
-      // A choice made meanwhile (card menu) wins over this first read.
-      .then((settings) => {
-        if (this.hotkeyMetricId() === undefined) {
-          this.hotkeyMetricId.set(settings.hotkeyMetricId);
-        }
-      })
-      .catch(() => undefined);
-    const stop = this.chromeStorage.watchQuickActions((settings) =>
-      this.hotkeyMetricId.set(settings.hotkeyMetricId),
-    );
-    inject(DestroyRef).onDestroy(stop);
-
-    void chrome.commands
-      ?.getAll()
-      .then((commands) => {
-        const shortcut = commands.find((command) => command.name === HOTKEY_COMMAND)?.shortcut;
-        this.shortcut.set(shortcut || null);
-      })
-      .catch(() => undefined);
-  }
-
-  /** The quick metric's keyboard shortcut as Chrome reports it, e.g. "Ctrl+Shift+Y". */
-  readonly shortcut = signal<string | null>(null);
-
-  /** Explains what the quick metric does, for tooltips and toasts. */
-  readonly quickHint = computed(() =>
-    this.shortcut()
-      ? `${this.shortcut()} adds one to it`
-      : 'the keyboard shortcut adds one to it (set it in chrome://extensions/shortcuts)',
-  );
+  readonly quickMetricId = computed(() => this.quickActions.quickMetric()?.id ?? null);
+  readonly quickHint = this.quickActions.quickHint;
 
   async makeQuick(metric: Metric): Promise<void> {
-    this.hotkeyMetricId.set(metric.id);
-
     try {
-      await this.chromeStorage.saveQuickAction('hotkeyMetricId', metric.id);
+      await this.quickActions.setQuickMetric(metric.id);
       this.toasts.show(`“${metric.name}” is now the quick metric: ${this.quickHint()}`, {
         tone: 'success',
         duration: 6000,
@@ -105,14 +53,8 @@ export class MetricGrid {
   }
 
   async clearQuick(metric: Metric): Promise<void> {
-    this.hotkeyMetricId.set(QUICK_NONE);
-
     try {
-      const settings = await this.chromeStorage.loadQuickActions();
-      if (settings.toolbarAction === 'increment-metric') {
-        await this.chromeStorage.saveQuickAction('toolbarAction', 'open-widget');
-      }
-      await this.chromeStorage.saveQuickAction('hotkeyMetricId', QUICK_NONE);
+      await this.quickActions.setQuickMetric(QUICK_NONE);
       this.toasts.show(
         `“${metric.name}” is no longer the quick metric. The shortcut now opens the dashboard.`,
         { action: { label: 'Undo', run: () => void this.makeQuick(metric) } },
