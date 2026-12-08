@@ -45,17 +45,26 @@ export class MetricGrid {
   private readonly chromeStorage = inject(ChromeStorage);
 
   /** Configured quick metric id (toolbar click and keyboard shortcut). */
-  private readonly hotkeyMetricId = signal<string | null>(null);
+  /** Undefined until the settings load, so no card is marked prematurely. */
+  private readonly hotkeyMetricId = signal<string | null | undefined>(undefined);
 
   /** The metric the quick actions actually use (falls back like the worker). */
-  readonly quickMetricId = computed(
-    () => resolveQuickMetric(this.hotkeyMetricId(), this.store.metrics())?.id ?? null,
-  );
+  readonly quickMetricId = computed(() => {
+    const configured = this.hotkeyMetricId();
+    return configured === undefined
+      ? null
+      : (resolveQuickMetric(configured, this.store.metrics())?.id ?? null);
+  });
 
   constructor() {
     void this.chromeStorage
       .loadQuickActions()
-      .then((settings) => this.hotkeyMetricId.set(settings.hotkeyMetricId))
+      // A choice made meanwhile (card menu) wins over this first read.
+      .then((settings) => {
+        if (this.hotkeyMetricId() === undefined) {
+          this.hotkeyMetricId.set(settings.hotkeyMetricId);
+        }
+      })
       .catch(() => undefined);
     const stop = this.chromeStorage.watchQuickActions((settings) =>
       this.hotkeyMetricId.set(settings.hotkeyMetricId),

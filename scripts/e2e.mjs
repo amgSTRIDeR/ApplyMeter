@@ -334,7 +334,10 @@ try {
         `${error.message}; got ${JSON.stringify(got)} text ${text}, want ${expected}`,
       );
     });
-    assert((await card.locator('.card__quick').count()) === 1, 'quick marker missing');
+    await eventually(
+      async () => (await card.locator('.card__quick').count()) === 1,
+      'quick marker missing',
+    );
   });
 
   await check('quick metric None: shortcut target off, toolbar opens the dashboard', async () => {
@@ -366,6 +369,8 @@ try {
     );
 
     await page.goto(`chrome-extension://${extensionId}/index.html`);
+    await page.waitForSelector('app-metric-card');
+    await page.waitForTimeout(500); // settings load asynchronously
     assert((await page.locator('.card__quick').count()) === 0, 'no card should be marked quick');
   });
 
