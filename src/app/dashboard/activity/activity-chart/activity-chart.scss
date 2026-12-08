@@ -82,6 +82,7 @@
   background: var(--surface);
   color: var(--text-3);
   font-size: 12px;
+  white-space: nowrap;
   font-weight: 550;
   cursor: pointer;
   transition:
@@ -123,6 +124,8 @@
 
 .chip__date {
   color: var(--text-3);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .chip__text {

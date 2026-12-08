@@ -62,6 +62,9 @@ const weekDate = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
+/** Fits "100%" and four-digit counts at 11px. */
+const Y_AXIS_WIDTH = 40;
+
 export const SCALE_OPTIONS: SegmentedOption<ChartScale>[] = [
   { value: 'count', label: '#', title: 'Count: real numbers', ariaLabel: 'Count' },
   {
@@ -291,6 +294,10 @@ export class ActivityChart implements OnDestroy {
           },
         },
         y: {
+          // Fixed width so the plot does not shift between "8" and "100%".
+          afterFit: (scale) => {
+            scale.width = Y_AXIS_WIDTH;
+          },
           beginAtZero: true,
           suggestedMax: relative ? 100 : 4,
           border: { display: false },
