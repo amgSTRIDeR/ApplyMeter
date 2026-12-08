@@ -2,27 +2,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
 import { BADGE_PERIODS, PERIOD_LABELS, isBadgePeriod } from '../../dashboard/dashboard.models';
 import { DashboardStore } from '../../dashboard/dashboard.store';
 import { getLocalDateString } from '../../dashboard/date-utils';
+import { BackupImport, isToolbarPopup, openImportWindow } from '../backup-import';
 import { ChromeStorage } from '../../persistence/chrome-storage';
-import { parseBackup } from '../../persistence/state-normalizer';
 import { Button } from '../../ui/button/button';
-import { confirm } from '../../ui/dialog/confirm-dialog';
-import { Dialog } from '../../ui/dialog/dialog';
 import { Icon } from '../../ui/icon/icon';
 import { Toasts } from '../../ui/toast/toast';
 import {
   BADGE_HIDDEN,
-  POPUP_PAGE,
   HOTKEY_COMMAND,
   resolveBadgeMetric,
   resolveQuickMetric,
@@ -31,18 +26,6 @@ import {
 
 /** Opened in a new tab; the extension itself sends nothing. */
 const SUPPORT_URL = 'https://amgstrider.github.io/support/';
-
-/**
- * True inside the toolbar popup. The popup closes as soon as it loses focus,
- * which the native file picker always causes, so imports run in a tab.
- */
-function isToolbarPopup(): boolean {
-  try {
-    return chrome.extension?.getViews?.({ type: 'popup' }).includes(window) ?? false;
-  } catch {
-    return false;
-  }
-}
 
 @Component({
   selector: 'app-settings-page',
@@ -54,7 +37,6 @@ function isToolbarPopup(): boolean {
 export class SettingsPage {
   readonly store = inject(DashboardStore);
   private readonly chromeStorage = inject(ChromeStorage);
-  private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
   readonly supportUrl = SUPPORT_URL;
 
@@ -71,11 +53,10 @@ export class SettingsPage {
   readonly shortcutError = signal('');
 
   readonly isImporting = signal(false);
-  /** Set when the page was opened from the popup to finish an import. */
-  readonly importRequested = signal(false);
+  /** In the popup, Import opens a separate window (see `startImport`). */
+  readonly inPopup = isToolbarPopup();
   private readonly backupFile = viewChild<ElementRef<HTMLInputElement>>('backupFile');
-  private readonly importButton = viewChild<ElementRef<HTMLButtonElement>>('importButton');
-  private readonly route = inject(ActivatedRoute);
+  private readonly backupImport = inject(BackupImport);
 
   /** Shortcut split into keys for display, e.g. ['Ctrl', 'Shift', 'Y']. */
   readonly shortcutKeys = computed(() => {
@@ -105,26 +86,16 @@ export class SettingsPage {
   constructor() {
     void this.loadQuickActions();
     void this.loadShortcut();
-
-    if (this.route.snapshot.queryParamMap.has('import')) {
-      this.importRequested.set(true);
-      afterNextRender(() => {
-        const button = this.importButton()?.nativeElement;
-        button?.scrollIntoView({ block: 'center' });
-        button?.focus();
-      });
-    }
   }
 
-  /** Opens the file picker, or moves to a tab first when in the popup. */
+  /** Opens the file picker, or a small import window when in the popup. */
   async startImport(): Promise<void> {
-    if (isToolbarPopup()) {
-      await chrome.tabs.create({ url: chrome.runtime.getURL(`${POPUP_PAGE}#/settings?import=1`) });
+    if (this.inPopup) {
+      await openImportWindow();
       window.close();
       return;
     }
 
-    this.importRequested.set(false);
     this.backupFile()?.nativeElement.click();
   }
 
@@ -232,39 +203,7 @@ export class SettingsPage {
     this.isImporting.set(true);
 
     try {
-      let data: unknown;
-
-      try {
-        data = JSON.parse(await file.text());
-      } catch {
-        throw new Error('The selected file is not valid JSON.');
-      }
-
-      const backup = parseBackup(data);
-
-      if (!backup.ok) {
-        throw new Error(backup.error);
-      }
-
-      const metrics = backup.state.metrics.filter((metric) => !metric.archived).length;
-      const confirmed = await confirm(this.dialog, {
-        title: 'Replace all data?',
-        message: `“${file.name}” contains ${metrics} metrics and ${backup.state.events.length} recorded changes.`,
-        details:
-          'Everything currently in ApplyMeter will be replaced. Export a backup first if you might need it.',
-        confirmLabel: 'Replace data',
-        danger: true,
-      });
-
-      if (confirmed) {
-        await this.store.importData(backup.state);
-        this.toasts.show('Data imported', { tone: 'success' });
-      }
-    } catch (error) {
-      this.toasts.show(error instanceof Error ? error.message : 'Could not import data', {
-        tone: 'danger',
-        duration: 6000,
-      });
+      await this.backupImport.importFile(file);
     } finally {
       this.isImporting.set(false);
     }

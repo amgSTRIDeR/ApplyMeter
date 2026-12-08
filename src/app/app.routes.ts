@@ -20,6 +20,11 @@ export const routes: Routes = [
     ],
   },
   {
+    // Small standalone window used to import from the toolbar popup.
+    path: 'import',
+    loadComponent: () => import('./settings/import-page/import-page').then((m) => m.ImportPage),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

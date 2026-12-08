@@ -225,11 +225,30 @@ try {
     await eventually(async () => (await count()) === before, 'backup was not imported');
   });
 
-  await check('import request from the popup opens settings ready to import', async () => {
-    await page.goto(`chrome-extension://${extensionId}/index.html#/settings?import=1`);
-    await page.waitForSelector('text=Click Import and choose your backup file.');
-    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-    assert(focused === 'Import', `focused: ${focused}`);
+  await check('the import window restores a backup', async () => {
+    const file = join(profile, 'backup.json');
+    const key = 'applymeter.state';
+    const count = () =>
+      page.evaluate(async (k) => (await chrome.storage.local.get(k))[k].metrics.length, key);
+    const before = await count();
+    await page.evaluate(async (k) => {
+      const state = (await chrome.storage.local.get(k))[k];
+      state.metrics.pop();
+      await chrome.storage.local.set({ [k]: state });
+    }, key);
+
+    await page.goto(`chrome-extension://${extensionId}/index.html#/import`);
+    const width = await page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+    assert(width === page.viewportSize().width, `import page is ${width}px wide`);
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.click('button:has-text("Choose backup file")'),
+    ]);
+    await chooser.setFiles(file);
+    await page.click('dialog >> button:has-text("Replace")');
+    await page.waitForSelector('text=Backup imported');
+    await eventually(async () => (await count()) === before, 'backup was not imported');
     await page.goto(`chrome-extension://${extensionId}/index.html`);
   });
 

@@ -22,6 +22,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+// Small standalone windows (e.g. "Import backup") fill their window.
+html.fluid {
+  width: 100%;
+  height: 100%;
+}
+
 // Opened as a regular tab (e.g. from the context menu): frame the widget.
 @media (min-width: 840px) and (min-height: 640px) {
   html {

@@ -28,29 +28,31 @@
 }
 
 @mixin dark {
+  // Soft graphite rather than near-black: easier on the eyes and lets
+  // surfaces, borders and coloured accents separate clearly.
   color-scheme: dark;
-  --bg: #0e1014;
-  --surface: #16191f;
-  --surface-2: #1b1f26;
-  --surface-3: #232831;
-  --border: #252a33;
-  --border-strong: #323843;
-  --text: #eceef3;
-  --text-2: #a4aab7;
-  --text-3: #6e7584;
-  --accent: #8a72ff;
-  --accent-hover: #9b87ff;
-  --accent-soft: #241f3d;
+  --bg: #1b1e25;
+  --surface: #23272f;
+  --surface-2: #282c35;
+  --surface-3: #2f343e;
+  --border: #353b46;
+  --border-strong: #444b58;
+  --text: #ebedf2;
+  --text-2: #b3b9c6;
+  --text-3: #868e9e;
+  --accent: #9580ff;
+  --accent-hover: #a594ff;
+  --accent-soft: #332d52;
   --on-accent: #ffffff;
-  --danger: #ff6b6b;
-  --danger-soft: #3a1d21;
-  --success: #3ccf8e;
-  --success-soft: #16302a;
-  --chart-grid: #222730;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-md: 0 4px 14px rgb(0 0 0 / 35%), 0 1px 3px rgb(0 0 0 / 30%);
-  --shadow-lg: 0 18px 48px rgb(0 0 0 / 55%), 0 3px 10px rgb(0 0 0 / 35%);
-  --backdrop: rgb(0 0 0 / 55%);
+  --danger: #ff7a7a;
+  --danger-soft: #472a2f;
+  --success: #45d396;
+  --success-soft: #1f3e34;
+  --chart-grid: #2e333c;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 22%);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 26%), 0 1px 3px rgb(0 0 0 / 20%);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 42%), 0 3px 10px rgb(0 0 0 / 26%);
+  --backdrop: rgb(10 12 16 / 55%);
 }
 
 :root {
