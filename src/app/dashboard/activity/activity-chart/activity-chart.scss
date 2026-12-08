@@ -60,18 +60,36 @@
 }
 
 .chart__legend {
-  flex-shrink: 0;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
-  padding-right: 20px;
-  min-width: 0;
+  // All chips wrap into at most two rows; more scroll vertically.
+  --chip-height: 26px;
+  --chip-gap: 6px;
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--chip-gap);
+  max-height: calc(var(--chip-height) * 2 + var(--chip-gap));
+  min-width: 0;
+  overflow-y: auto;
+  // Fade the bottom edge only while more chips are hidden below: the scroll
+  // timeline is inactive (no fade) when everything fits.
+  mask-image: linear-gradient(#000 calc(100% - var(--legend-fade)), transparent);
+  animation: legend-fade linear both;
+  animation-timeline: scroll(self);
+}
 
-  // Second row (notes) sits right under the metrics.
-  & + & {
-    margin-top: -4px;
+@property --legend-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes legend-fade {
+  0%,
+  85% {
+    --legend-fade: 14px;
+  }
+  100% {
+    --legend-fade: 0px;
   }
 }
 
@@ -80,7 +98,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: var(--chip-height);
   max-width: 220px;
   padding: 0 10px;
   border: 1px solid var(--border);
