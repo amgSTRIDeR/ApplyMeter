@@ -141,22 +141,6 @@
     }
   </section>
 
-  <!-- Appearance -->
-  <section class="section panel">
-    <div class="row row--flat">
-      <div class="row__text">
-        <span class="row__label">Appearance</span>
-        <span class="row__hint">Follow the system or pick a theme.</span>
-      </div>
-      <app-segmented
-        label="Theme"
-        [options]="themeOptions"
-        [value]="theme.preference()"
-        (valueChange)="theme.set($event)"
-      />
-    </div>
-  </section>
-
   <!-- Archived metrics -->
   @if (store.archivedMetrics().length) {
     <section class="section panel">
@@ -234,6 +218,29 @@
         </button>
       </div>
     </div>
+  </section>
+
+  <!-- Support -->
+  <section class="support panel">
+    <span class="support__icon"><app-icon name="heart" /></span>
+    <div class="row__text">
+      <span class="row__label">Enjoying ApplyMeter?</span>
+      <span class="row__hint">
+        It is free, private and has no ads. If it helps your job search, you can support its
+        development.
+      </span>
+    </div>
+    <a
+      appButton="secondary"
+      size="sm"
+      class="support__link"
+      [href]="supportUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <app-icon name="heart" />
+      Support development
+    </a>
   </section>
 
   @if (version) {

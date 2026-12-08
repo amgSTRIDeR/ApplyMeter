@@ -14,10 +14,11 @@ import { Button } from '../../ui/button/button';
 import { Dialog } from '../../ui/dialog/dialog';
 import { Icon } from '../../ui/icon/icon';
 import { Segmented } from '../../ui/segmented/segmented';
+import { ThemeMenu } from '../theme-menu/theme-menu';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, Button, Icon, Segmented],
+  imports: [RouterLink, Button, Icon, Segmented, ThemeMenu],
   templateUrl: './app-header.html',
   styleUrl: './app-header.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

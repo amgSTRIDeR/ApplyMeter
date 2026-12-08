@@ -6,6 +6,7 @@
 
   <div class="header__actions">
     @if (onSettings()) {
+      <app-theme-menu />
       <a appButton="secondary" routerLink="/">
         <app-icon name="arrow-left" [size]="16" />
         Dashboard
@@ -32,6 +33,7 @@
         Metric
       </button>
 
+      <app-theme-menu />
       <a appButton [iconOnly]="true" routerLink="/settings" aria-label="Settings" title="Settings">
         <app-icon name="settings" />
       </a>

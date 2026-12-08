@@ -9,8 +9,6 @@ import { Button } from '../../ui/button/button';
 import { confirm } from '../../ui/dialog/confirm-dialog';
 import { Dialog } from '../../ui/dialog/dialog';
 import { Icon } from '../../ui/icon/icon';
-import { Segmented, type SegmentedOption } from '../../ui/segmented/segmented';
-import { Theme, type ThemePreference } from '../../ui/theme/theme';
 import { Toasts } from '../../ui/toast/toast';
 import {
   BADGE_HIDDEN,
@@ -20,9 +18,12 @@ import {
   type QuickActionSettings,
 } from '../../persistence/storage-keys';
 
+/** Opened in a new tab; the extension itself sends nothing. */
+const SUPPORT_URL = 'https://amgstrider.github.io/support/';
+
 @Component({
   selector: 'app-settings-page',
-  imports: [Button, Icon, Segmented],
+  imports: [Button, Icon],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,13 +33,7 @@ export class SettingsPage {
   private readonly chromeStorage = inject(ChromeStorage);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
-  readonly theme = inject(Theme);
-
-  readonly themeOptions: SegmentedOption<ThemePreference>[] = [
-    { value: 'system', label: 'System' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-  ];
+  readonly supportUrl = SUPPORT_URL;
 
   readonly version = globalThis.chrome?.runtime?.getManifest?.().version ?? '';
 

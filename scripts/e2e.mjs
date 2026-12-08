@@ -129,6 +129,26 @@ try {
     assert(keys.join('+').length > 0, 'no shortcut keys shown');
   });
 
+  await check('"Support development" opens the support page in a new tab', async () => {
+    const [tab] = await Promise.all([
+      context.waitForEvent('page'),
+      page.click('a:has-text("Support development")'),
+    ]);
+    assert(tab.url().startsWith('https://amgstrider.github.io/support'), `opened ${tab.url()}`);
+    await tab.close();
+  });
+
+  await check('theme menu in the header switches to dark', async () => {
+    await page.click('[aria-label^="Theme"]');
+    await page.click('[role="menuitem"]:has-text("Dark")');
+    await eventually(
+      () => page.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+      'dark theme not applied',
+    );
+    await page.click('[aria-label^="Theme"]');
+    await page.click('[role="menuitem"]:has-text("System")');
+  });
+
   await check('toolbar action setting switches the popup off and on', async () => {
     await page.selectOption('#toolbar-action', 'increment-metric');
     await eventually(

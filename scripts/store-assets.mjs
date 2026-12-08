@@ -162,7 +162,10 @@ try {
     {
       scheme: 'dark',
       route: 'settings',
-      action: (page) => page.mouse.wheel(0, 700),
+      action: async (page) => {
+        await page.mouse.move(400, 300);
+        await page.mouse.wheel(0, 1500);
+      },
     },
   );
 
