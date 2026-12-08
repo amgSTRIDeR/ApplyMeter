@@ -8,7 +8,9 @@ import { Button } from '../../../ui/button/button';
 import { Dialog } from '../../../ui/dialog/dialog';
 import { Icon } from '../../../ui/icon/icon';
 import { MENU } from '../../../ui/menu/menu';
+import { Segmented } from '../../../ui/segmented/segmented';
 import { Toasts } from '../../../ui/toast/toast';
+import { CONVERSION_PERIOD_OPTIONS } from '../../period-options';
 import {
   ConversionEditor,
   type ConversionEditorData,
@@ -16,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-conversion-panel',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, Button, Icon, ...MENU],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, Button, Icon, Segmented, ...MENU],
   templateUrl: './conversion-panel.html',
   styleUrl: './conversion-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +27,7 @@ export class ConversionPanel {
   readonly store = inject(DashboardStore);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
+  readonly periodOptions = CONVERSION_PERIOD_OPTIONS;
 
   async openEditor(conversion: Conversion | null = null): Promise<void> {
     const result = await this.dialog.open<ConversionEditor, ConversionEditorData, ConversionData>(

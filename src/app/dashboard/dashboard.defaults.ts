@@ -59,6 +59,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   conversionOrder: ['applications-to-interviews', 'interviews-to-offers'],
   period: 'all',
   metricsPeriod: 'all',
+  conversionPeriod: 'all',
   chartScale: 'count',
 };
 

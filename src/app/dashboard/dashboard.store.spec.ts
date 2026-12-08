@@ -184,3 +184,26 @@ describe('DashboardStore templates', () => {
     expect(store.conversionRows()).toHaveLength(2);
   });
 });
+
+describe('DashboardStore conversion period', () => {
+  it('counts conversions within the chosen period', async () => {
+    const old = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    const now = new Date().toISOString();
+    const state = createDefaultAppState();
+    state.events.push(
+      { id: 'a1', metricId: 'applications', delta: 4, createdAt: old },
+      { id: 'a2', metricId: 'applications', delta: 2, createdAt: now },
+      { id: 'i1', metricId: 'interviews', delta: 1, createdAt: now },
+    );
+    await chrome.storage.local.set({ [STORAGE_KEYS.state]: state });
+    const store = await createStore();
+    const row = () => store.conversionRows()[0];
+
+    expect(store.conversionPeriod()).toBe('all');
+    expect([row().fromValue, row().toValue]).toEqual([6, 1]);
+
+    store.setConversionPeriod('30d');
+    expect([row().fromValue, row().toValue]).toEqual([2, 1]);
+    expect(row().percentage).toBe(50);
+  });
+});

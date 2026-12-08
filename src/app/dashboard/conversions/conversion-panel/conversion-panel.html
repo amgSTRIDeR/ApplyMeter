@@ -1,6 +1,13 @@
 <section class="conversions panel">
   <header class="conversions__header">
     <h2 class="panel__title">Conversions</h2>
+    <app-segmented
+      class="conversions__period"
+      label="Conversion period"
+      [options]="periodOptions"
+      [value]="store.conversionPeriod()"
+      (valueChange)="store.setConversionPeriod($event)"
+    />
     <button
       appButton
       size="sm"

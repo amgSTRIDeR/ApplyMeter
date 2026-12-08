@@ -46,7 +46,7 @@ export interface SegmentedOption<T extends string = string> {
 
     .segmented__option {
       height: 24px;
-      padding: 0 9px;
+      padding: 0 var(--segmented-padding, 9px);
       border: 0;
       border-radius: var(--radius-xs);
       background: none;

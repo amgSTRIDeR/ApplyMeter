@@ -13,8 +13,16 @@
 .conversions__header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 10px 8px 16px;
+  gap: 6px;
+  padding: 12px 8px 8px 16px;
+
+  .conversions__period {
+    --segmented-padding: 6px;
+  }
+
+  .panel__title {
+    flex: 1;
+  }
 }
 
 .conversions__list {

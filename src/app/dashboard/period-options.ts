@@ -15,3 +15,6 @@ export const PERIOD_OPTIONS: SegmentedOption<DashboardPeriod>[] = DASHBOARD_PERI
     title: PERIOD_LABELS[value],
   }),
 );
+
+/** Conversions lag behind their source, so a week is too short to be useful. */
+export const CONVERSION_PERIOD_OPTIONS = PERIOD_OPTIONS.filter((option) => option.value !== '7d');

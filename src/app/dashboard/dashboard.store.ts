@@ -107,6 +107,19 @@ export class DashboardStore {
   readonly chartPeriod = computed(() => this.config().period);
   readonly chartScale = computed(() => this.config().chartScale);
   readonly metricsPeriod = computed(() => this.config().metricsPeriod);
+  readonly conversionPeriod = computed(() => this.config().conversionPeriod);
+
+  /** Metric totals for the conversion period. */
+  private readonly conversionTotals = computed(() => {
+    const period = this.conversionPeriod();
+
+    if (period === 'all') {
+      return this.allTimeMetricTotals();
+    }
+
+    const { metrics, events } = this.state();
+    return buildMetricTotals(metrics, events, period);
+  });
   readonly chartMarkers = computed(() => this.state().chartMarkers);
   readonly conversions = computed(() => this.state().conversions);
 
@@ -141,7 +154,7 @@ export class DashboardStore {
       conversions,
       this.activeMetrics(),
       events,
-      this.allTimeMetricTotals(),
+      this.conversionTotals(),
       dashboardConfig.conversionOrder,
     );
   });
@@ -429,6 +442,12 @@ export class DashboardStore {
   setMetricsPeriod(period: DashboardPeriod): void {
     if (isDashboardPeriod(period)) {
       this.updateConfig(() => ({ metricsPeriod: period }));
+    }
+  }
+
+  setConversionPeriod(period: DashboardPeriod): void {
+    if (isDashboardPeriod(period)) {
+      this.updateConfig(() => ({ conversionPeriod: period }));
     }
   }
 

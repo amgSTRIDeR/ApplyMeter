@@ -72,6 +72,8 @@ export interface DashboardConfig {
   conversionOrder: ConversionId[];
   period: DashboardPeriod;
   metricsPeriod: DashboardPeriod;
+  /** Period for conversion rates; 7D is not offered (results lag behind). */
+  conversionPeriod: DashboardPeriod;
   chartScale: ChartScale;
 }
 
